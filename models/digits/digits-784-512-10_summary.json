@@ -1,0 +1,13 @@
+{
+ "name": "digits-aug-784-512-10",
+ "sizes": [
+  784,
+  512,
+  10
+ ],
+ "epochs": 25,
+ "train_seconds": 142.8,
+ "train_images": 240000,
+ "gm1_bytes": 54951,
+ "sha256": "fbeddcd17db1148eefb3afd835145710e0243e0757f38d985ebd2f2a34cf00f3"
+}
