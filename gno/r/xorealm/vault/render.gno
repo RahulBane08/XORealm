@@ -111,6 +111,15 @@ func renderHome(res *mux.ResponseWriter, req *mux.Request) {
 	res.Write(b.String())
 }
 
+// outcomeOf returns a receipt's outcome as of time t: a held payment past
+// ReviewTTL reads as expired before the next proposal records it.
+func (v *vault) outcomeOf(r *receipt, t int64) string {
+	if v.pending != nil && v.pending.receiptNo == r.no && !v.heldNow(t) {
+		return "expired without owner approval"
+	}
+	return r.outcome
+}
+
 func statusWord(v *vault) string {
 	switch {
 	case v.frozen:
@@ -182,7 +191,7 @@ func renderVault(res *mux.ResponseWriter, req *mux.Request) {
 	for n := v.nReceipt; n > 0 && n > v.nReceipt-MaxReceipts; n-- {
 		r := receiptOf(v, n)
 		b.WriteString("| [" + strconv.Itoa(n) + "](" + strings.TrimPrefix(selfPath, "gno.land") + ":vault/" + strconv.Itoa(id) + "/receipt/" + strconv.Itoa(n) + ") | " +
-			verdictNames[r.verdict] + " | " + i64(r.amount) + " | " + r.to.String() + " | " + r.outcome + " |\n")
+			verdictNames[r.verdict] + " | " + i64(r.amount) + " | " + r.to.String() + " | " + v.outcomeOf(r, t) + " |\n")
 	}
 	res.Write(b.String())
 }
@@ -202,7 +211,7 @@ func renderReceipt(res *mux.ResponseWriter, req *mux.Request) {
 	r := receiptOf(v, n)
 	var b strings.Builder
 	b.WriteString("# Vault " + strconv.Itoa(id) + ", receipt " + strconv.Itoa(n) + "\n\n")
-	msg := i64(r.amount) + " ugnot to " + r.to.String() + ": " + r.outcome + "."
+	msg := i64(r.amount) + " ugnot to " + r.to.String() + ": " + v.outcomeOf(r, now()) + "."
 	switch r.verdict {
 	case Allow:
 		b.WriteString(mdalert.Success("ALLOW", msg))

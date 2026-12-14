@@ -426,6 +426,12 @@ func TestExpiredHoldNotShownAsHeld(cur realm, t *testing.T) {
 	page := Render("vault/" + itoa(id))
 	uassert.False(t, strings.Contains(page, "func=Approve"), page)
 	uassert.True(t, strings.Contains(page, "passed its 24 hours"), page)
+	uassert.True(t, strings.Contains(page, "expired without owner approval"), page)
+	uassert.False(t, strings.Contains(page, "| held for review |"), page)
+	// a mixed-case spelling is not a valid address and is refused
+	mixed := address("G" + alice.String()[1:])
+	testing.SetRealm(testing.NewUserRealm(owner))
+	uassert.AbortsWithMessage(t, cur, "vault: bad address", func() { ConfirmRecipient(cross(cur), id, mixed) })
 }
 
 // TestTwoBlocksFreeze: the StrikeLimit-th BLOCK freezes the vault.

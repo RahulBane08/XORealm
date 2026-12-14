@@ -147,7 +147,12 @@ func now() int64 { return time.Now().Unix() }
 // canon returns the lowercase spelling of an address. Bech32 also accepts the
 // all-uppercase spelling of the same account; the vault compares addresses as
 // strings, so it stores and compares one spelling only.
-func canon(a address) address { return address(strings.ToLower(a.String())) }
+func canon(a address) address {
+	if !a.IsValid() {
+		return a // invalid stays invalid; callers reject it
+	}
+	return address(strings.ToLower(a.String()))
+}
 
 func heightNow() int64 { return runtime.ChainHeight() }
 

@@ -213,7 +213,7 @@ func TestRenderHomeBounded(cur realm, t *testing.T) {
 // "unknown upload" / "unknown model".
 func TestBadIDs(cur realm, t *testing.T) {
 	testing.SetRealm(testing.NewUserRealm(alice))
-	for _, id := range []int{0, -1, -1000000000, 9999999999} {
+	for _, id := range []int{0, -1, -1000000000, 9999999999, 10000000000} {
 		uassert.AbortsWithMessage(t, cur, "registry: unknown upload", func() { Cancel(cross(cur), id) })
 		uassert.PanicsWithMessage(t, cur, "registry: unknown upload", func() { UploadStatus(id) })
 		uassert.PanicsWithMessage(t, cur, "registry: unknown model", func() { Info(id) })
