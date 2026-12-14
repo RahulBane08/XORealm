@@ -7,10 +7,20 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src
     env:
       GNO_TAG: v1.8.1
     steps:
-      - uses: actions/checkout@v4
+      # The repository uses SHA-256 objects; actions/checkout initialises a
+      # SHA-1 repo, so clone directly (git detects the object format).
+      - name: Check out (SHA-256 repository)
+        working-directory: ${{ github.workspace }}
+        run: |
+          git clone --depth 1 --branch "${GITHUB_REF_NAME}" \
+            "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "$GITHUB_WORKSPACE/src"
+          cd "$GITHUB_WORKSPACE/src" && git log -1 --oneline
 
       - uses: actions/setup-go@v5
         with:
