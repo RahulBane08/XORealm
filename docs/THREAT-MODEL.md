@@ -20,7 +20,7 @@ So the most a lost agent key can cost is `min(lifetime - lifetimePaid, balance)`
 paced by `perDay`. Evidence: `TestCapBoundaries`, `TestLifetimeCapSurvivesAgentRotation`,
 and 2,565 simulated proposals with the invariants checked after every step
 (`tools/vault_sim.py`, 0 violations). Every limit has a mutant that turns the suite red
-(`tools/mutants/vault.py`, 28/28).
+(`tools/mutants/vault.py`, 31/31).
 
 The **model** sorts payments that are inside the limits. ALLOW pays; REVIEW holds the
 payment for the owner (one at a time, 24 hours); BLOCK refuses it and adds a strike, and

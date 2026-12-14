@@ -26,6 +26,7 @@ import (
 	"chain/runtime"
 	"chain/runtime/unsafe"
 	"strconv"
+	"strings"
 	"time"
 
 	"gno.land/p/nt/avl/v0"
@@ -143,6 +144,11 @@ func key(id int) string {
 
 func now() int64 { return time.Now().Unix() }
 
+// canon returns the lowercase spelling of an address. Bech32 also accepts the
+// all-uppercase spelling of the same account; the vault compares addresses as
+// strings, so it stores and compares one spelling only.
+func canon(a address) address { return address(strings.ToLower(a.String())) }
+
 func heightNow() int64 { return runtime.ChainHeight() }
 
 func get(id int) *vault {
@@ -163,6 +169,11 @@ func ownerOf(id int, caller address) *vault {
 	}
 	v.ownerT = now()
 	return v
+}
+
+// heldNow reports whether a payment is held for review and not yet expired at t.
+func (v *vault) heldNow(t int64) bool {
+	return v.pending != nil && t-v.pending.created < ReviewTTL
 }
 
 func notBusy() {
@@ -247,6 +258,7 @@ func Deposit(cur realm, id int) {
 // ConfirmRecipient adds to to the owner's confirmed list. Owner only.
 // Panics: "vault: unknown vault", "vault: not the owner", "vault: bad address", "vault: too many confirmed recipients".
 func ConfirmRecipient(cur realm, id int, to address) {
+	to = canon(to)
 	v := ownerOf(id, cur.Previous().Address())
 	if !to.IsValid() {
 		panic("vault: bad address")
@@ -263,6 +275,7 @@ func ConfirmRecipient(cur realm, id int, to address) {
 // RemoveRecipient drops to from the confirmed list. Owner only.
 // Panics: "vault: unknown vault", "vault: not the owner".
 func RemoveRecipient(cur realm, id int, to address) {
+	to = canon(to)
 	v := ownerOf(id, cur.Previous().Address())
 	out := v.confirmed[:0:0]
 	for _, x := range v.confirmed {
@@ -412,6 +425,13 @@ func (v *vault) checkLimits(to address, amount int64, t int64) {
 
 // pay records a payment in the vault state, then sends it (state first).
 func (v *vault) pay(cur realm, to address, amount int64, t int64) {
+	v.record(to, amount, t)
+	send(cur, to, amount)
+}
+
+// record books a payment: balance, lifetime total, the 64-entry history
+// (oldest entries drop first, with their confirmation flags) and the hour ring.
+func (v *vault) record(to address, amount int64, t int64) {
 	v.balance -= amount
 	v.lifetimePaid += amount
 	v.hist = append(v.hist, histTx{Amount: amount, To: to.String(), Height: 0, Time: t})
@@ -427,7 +447,6 @@ func (v *vault) pay(cur realm, to address, amount int64, t int64) {
 	}
 	b.count++
 	b.sum += amount
-	send(cur, to, amount)
 }
 
 // weekTotals returns the paid count and sum in the 168-hour ring
@@ -500,8 +519,8 @@ func judge(model int, feat string) ([]int, int) {
 
 // counterfactual re-runs the model on a changed payment and describes the
 // result: the same amount to the first confirmed recipient when to is not
-// confirmed; otherwise half the amount to the same recipient; an empty
-// string when neither applies (amount of 1 ugnot to a confirmed recipient).
+// confirmed and a confirmed recipient exists; otherwise half the amount to
+// the same recipient; an empty string when half the amount is 0 ugnot.
 func (v *vault) counterfactual(model int, to address, amount int64, t int64) string {
 	if !contains(v.confirmed, to.String()) && len(v.confirmed) > 0 {
 		_, d := judge(model, v.featuresFor(v.confirmed[0], amount, t))
@@ -540,6 +559,7 @@ func (v *vault) addReceipt(r *receipt) int {
 // "vault: wallet model not registered", and the
 // checkLimits messages.
 func Propose(cur realm, id int, to address, amount int64) (string, int) {
+	to = canon(to)
 	notBusy()
 	v := get(id)
 	caller := cur.Previous().Address()

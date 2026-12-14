@@ -138,7 +138,7 @@ func renderHome(res *mux.ResponseWriter, req *mux.Request) {
 		b.WriteString("| Receipt | Class | Height |\n|---|---|---|\n")
 		for n := total; n > 0 && n > total-10 && n > total-MaxReceipts; n-- {
 			r := get(n)
-			b.WriteString("| [" + strconv.Itoa(n) + "](:receipt/" + strconv.Itoa(n) + ") | " + strconv.Itoa(r.class) +
+			b.WriteString("| [" + strconv.Itoa(n) + "](" + strings.TrimPrefix(selfPath, "gno.land") + ":receipt/" + strconv.Itoa(n) + ") | " + strconv.Itoa(r.class) +
 				" | " + strconv.FormatInt(r.height, 10) + " |\n")
 		}
 	}

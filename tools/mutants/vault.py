@@ -34,4 +34,7 @@ MUTANTS = [
     ("revoking the agent cancels a held payment", "vault.gno", "\tv.agent = \"\"\n\tv.dropHeld(", "\tv.agent = \"\"\n\t_ = (", None),
     ("replacing the agent cancels a held payment", "vault.gno", "\tv.dropHeld(\"cancelled: the agent was replaced\")", "\t_ = \"cancelled: the agent was replaced\"", None),
     ("only the owner deposits", "vault.gno", "\tv := ownerOf(id, cur.Previous().Address())\n\tif v.balance+sent[0].Amount > MaxAmount {", "\tv := get(id)\n\tif v.balance+sent[0].Amount > MaxAmount {", None),
+    ("one spelling per address", "vault.gno", "func canon(a address) address { return address(strings.ToLower(a.String())) }", "func canon(a address) address { return address(strings.TrimSpace(a.String())) }", None),
+    ("the 32-payments cap", "vault.gno", "if count+1 > MaxPaymentsPer24h {", "if count > MaxPaymentsPer24h {", None),
+    ("an expired hold is not shown as held", "vault.gno", "return v.pending != nil && t-v.pending.created < ReviewTTL", "return v.pending != nil", None),
 ]

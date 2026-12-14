@@ -17,11 +17,12 @@ import (
 func Count() int { return vaults.Size() }
 
 // Status returns vault id's balance, lifetime total paid, strikes, whether
-// it is frozen, and whether a payment is held for review.
+// it is frozen, and whether a payment is held for review and still within
+// ReviewTTL (an expired hold reports false; the next proposal clears it).
 // Panics: "vault: unknown vault".
 func Status(id int) (balance, lifetimePaid int64, strikes int, frozen, held bool) {
 	v := get(id)
-	return v.balance, v.lifetimePaid, v.strikes, v.frozen, v.pending != nil
+	return v.balance, v.lifetimePaid, v.strikes, v.frozen, v.heldNow(now())
 }
 
 // Preview returns the 64 feature bits (hex) and the verdict the vault would
@@ -30,7 +31,7 @@ func Status(id int) (balance, lifetimePaid int64, strikes int, frozen, held bool
 // (amount must be between 1 and the balance), "vault: wallet model not registered".
 func Preview(id int, to address, amount int64) (featuresHex string, verdict string) {
 	v := get(id)
-	f := v.featuresFor(to.String(), amount, now())
+	f := v.featuresFor(canon(to).String(), amount, now())
 	_, d := judge(walletModel(), f)
 	return toHex(f), verdictNames[d]
 }
@@ -103,7 +104,7 @@ func renderHome(res *mux.ResponseWriter, req *mux.Request) {
 	b.WriteString(strconv.Itoa(vaults.Size()) + " vault(s). Latest:\n\n| Vault | Owner | Balance (ugnot) | Paid | Status |\n|---|---|---|---|---|\n")
 	vaults.ReverseIterateByOffset(0, 20, func(k string, x any) bool {
 		v := x.(*vault)
-		b.WriteString("| [" + strconv.Itoa(v.id) + "](:vault/" + strconv.Itoa(v.id) + ") | " + v.owner.String() + " | " +
+		b.WriteString("| [" + strconv.Itoa(v.id) + "](" + strings.TrimPrefix(selfPath, "gno.land") + ":vault/" + strconv.Itoa(v.id) + ") | " + v.owner.String() + " | " +
 			i64(v.balance) + " | " + i64(v.lifetimePaid) + " | " + statusWord(v) + " |\n")
 		return false
 	})
@@ -114,7 +115,7 @@ func statusWord(v *vault) string {
 	switch {
 	case v.frozen:
 		return "frozen"
-	case v.pending != nil:
+	case v.heldNow(now()):
 		return "payment held for review"
 	case v.agent == "":
 		return "no agent"
@@ -167,7 +168,10 @@ func renderVault(res *mux.ResponseWriter, req *mux.Request) {
 	for _, x := range v.confirmed {
 		b.WriteString("- " + x + "\n")
 	}
-	if v.pending != nil {
+	if v.pending != nil && !v.heldNow(t) {
+		b.WriteString("\nA held payment (receipt " + strconv.Itoa(v.pending.receiptNo) + ") passed its 24 hours without approval; the next proposal clears it.\n")
+	}
+	if v.heldNow(t) {
 		p := v.pending
 		b.WriteString("\n" + mdalert.Warning("Payment held for your review",
 			i64(p.amount)+" ugnot to "+p.to.String()+" (receipt "+strconv.Itoa(p.receiptNo)+"). "+
@@ -177,7 +181,7 @@ func renderVault(res *mux.ResponseWriter, req *mux.Request) {
 	b.WriteString("\n## Decisions\n\n| Receipt | Verdict | Amount | To | Outcome |\n|---|---|---|---|---|\n")
 	for n := v.nReceipt; n > 0 && n > v.nReceipt-MaxReceipts; n-- {
 		r := receiptOf(v, n)
-		b.WriteString("| [" + strconv.Itoa(n) + "](:vault/" + strconv.Itoa(id) + "/receipt/" + strconv.Itoa(n) + ") | " +
+		b.WriteString("| [" + strconv.Itoa(n) + "](" + strings.TrimPrefix(selfPath, "gno.land") + ":vault/" + strconv.Itoa(id) + "/receipt/" + strconv.Itoa(n) + ") | " +
 			verdictNames[r.verdict] + " | " + i64(r.amount) + " | " + r.to.String() + " | " + r.outcome + " |\n")
 	}
 	res.Write(b.String())
@@ -209,7 +213,7 @@ func renderReceipt(res *mux.ResponseWriter, req *mux.Request) {
 	}
 	b.WriteString("\n\n| | |\n|---|---|\n")
 	b.WriteString("| Scores (ALLOW, REVIEW, BLOCK) | " + registry.JoinInts(r.scores) + " |\n")
-	b.WriteString("| Policy | BLOCK or REVIEW win ties; ALLOW needs a lead of " + strconv.Itoa(AllowMargin) + "; lookalike recipients go to REVIEW |\n")
+	b.WriteString("| Policy | BLOCK or REVIEW win ties; ALLOW needs a lead of " + strconv.Itoa(AllowMargin) + "; a lookalike recipient is never ALLOWed |\n")
 	b.WriteString("| Recipient confirmed | " + strconv.FormatBool(r.confirmed) + " |\n")
 	b.WriteString("| Model | registry model " + strconv.Itoa(r.modelID) + ", SHA-256 `" + WalletModelSha256 + "` |\n")
 	b.WriteString("| Time / height | unix " + i64(r.time) + " / " + i64(r.height) + " |\n")

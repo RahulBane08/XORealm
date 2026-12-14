@@ -58,7 +58,7 @@ Every claim maps to evidence you can re-run: [docs/CLAIMS.md](docs/CLAIMS.md). H
 | | |
 |---|---|
 | Gno == Python | 1,556 model goldens, 1,000 random nets, 2,565 vault decisions made through the realm |
-| Tests that bite | 72 mutants across engine, registry, digits and vault, every one caught |
+| Tests that bite | 75 mutants across engine, registry, digits and vault, every one caught |
 | Gas | [docs/GAS.md](docs/GAS.md): eval-only and full-transaction figures, labelled |
 | Limits | [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md): the caps are the guarantee; the model triages and explains |
 

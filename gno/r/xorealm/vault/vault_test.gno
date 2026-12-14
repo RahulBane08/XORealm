@@ -310,7 +310,7 @@ func TestRender(cur realm, t *testing.T) {
 	urequire.Equal(t, "REVIEW", v)
 	page := Render("vault/" + itoa(id))
 	for _, want := range []string{"# Vault " + itoa(id), "Payment held for your review", "$help&func=Approve&id=" + itoa(id),
-		"Paid in total (lifetime cap)", "data:image/svg+xml;base64,", alice.String(), "](:vault/" + itoa(id) + "/receipt/" + itoa(n) + ")"} {
+		"Paid in total (lifetime cap)", "data:image/svg+xml;base64,", alice.String(), ":vault/" + itoa(id) + "/receipt/" + itoa(n) + ")"} {
 		uassert.True(t, strings.Contains(page, want), "dashboard missing "+want)
 	}
 	rc := Render("vault/" + itoa(id) + "/receipt/" + itoa(n))
@@ -318,7 +318,7 @@ func TestRender(cur realm, t *testing.T) {
 		"Features that were on", WalletModelSha256} {
 		uassert.True(t, strings.Contains(rc, want), "receipt missing "+want)
 	}
-	uassert.True(t, strings.Contains(Render(""), "](:vault/"+itoa(id)+")"))
+	uassert.True(t, strings.Contains(Render(""), ":vault/"+itoa(id)+")"))
 	uassert.True(t, strings.Contains(Render("vault/0"+itoa(id)), "Vault not found"))
 	uassert.True(t, strings.Contains(Render("vault/"+itoa(id)+"/receipt/99"), "Receipt not found"))
 }
@@ -359,4 +359,101 @@ func TestDepositOwnerOnly(cur realm, t *testing.T) {
 	testing.SetOriginSend(nil)
 	b, _, _, _, _ := Status(id)
 	uassert.Equal(t, 50*gnot, b)
+}
+
+// TestAddressSpellings: the all-uppercase spelling of an address is the same
+// recipient (confirmed list, recipient count, unconfirmed cap).
+func TestAddressSpellings(cur realm, t *testing.T) {
+	id := newVault(cur, t, 4, 8, 50, 0, 50) // confirmed: alice; no unconfirmed allowance
+	upper := address(strings.ToUpper(alice.String()))
+	testing.SetRealm(testing.NewUserRealm(agent))
+	v, _ := Propose(cross(cur), id, upper, gnot/2) // would hit the unconfirmed cap if seen as new
+	urequire.True(t, v != "", "accepted")
+	testing.SetRealm(testing.NewUserRealm(owner))
+	RemoveRecipient(cross(cur), id, upper)
+	testing.SetRealm(testing.NewUserRealm(agent))
+	uassert.AbortsWithMessage(t, cur, "vault: over the 24h cap for unconfirmed recipients", func() { Propose(cross(cur), id, alice, gnot/2) })
+}
+
+// TestPaymentsPerDayCap: the 33rd payment in a window is refused.
+func TestPaymentsPerDayCap(cur realm, t *testing.T) {
+	id := newVault(cur, t, 4, 8, 50, 0, 50)
+	v := get(id)
+	h := now() / 3600
+	v.week[h%168] = bucket{hour: h, count: MaxPaymentsPer24h, sum: 0}
+	testing.SetRealm(testing.NewUserRealm(agent))
+	uassert.AbortsWithMessage(t, cur, "vault: too many payments in 24h", func() { Propose(cross(cur), id, alice, 1) })
+	v.week[h%168] = bucket{hour: h, count: MaxPaymentsPer24h - 1, sum: 0}
+	r, _ := Propose(cross(cur), id, alice, 1)
+	urequire.True(t, r != "", "32nd accepted")
+}
+
+// TestHistoryCap: the history keeps the newest HistCap payments, each with
+// its own confirmation flag.
+func TestHistoryCap(cur realm, t *testing.T) {
+	id := newVault(cur, t, 4, 8, 50, 0, 50)
+	v := get(id)
+	for i := 0; i < HistCap+6; i++ {
+		to := alice
+		if i%2 == 1 {
+			to = bob
+		}
+		v.record(to, int64(i+1), now()+int64(i))
+	}
+	uassert.Equal(t, HistCap, len(v.hist))
+	uassert.Equal(t, HistCap, len(v.histConf))
+	uassert.Equal(t, int64(7), v.hist[0].Amount) // payments 1..6 dropped
+	for i, h := range v.hist {
+		uassert.Equal(t, h.To == alice.String(), v.histConf[i], "flag for entry "+itoa(i))
+	}
+}
+
+// TestExpiredHoldNotShownAsHeld: after ReviewTTL a hold no longer reports as
+// held and the dashboard offers no Approve link.
+func TestExpiredHoldNotShownAsHeld(cur realm, t *testing.T) {
+	id := newVault(cur, t, 10, 30, 100, 10, 50)
+	payHistory(cur, t, id, 6, gnot)
+	hours(7)
+	testing.SetRealm(testing.NewUserRealm(agent))
+	v, n := Propose(cross(cur), id, bob, 8*gnot)
+	urequire.Equal(t, "REVIEW", v)
+	uassert.True(t, strings.HasPrefix(Replay(id, n), "verdict=REVIEW "), Replay(id, n))
+	_, _, _, _, held := Status(id)
+	uassert.True(t, held)
+	hours(24)
+	_, _, _, _, held = Status(id)
+	uassert.False(t, held)
+	page := Render("vault/" + itoa(id))
+	uassert.False(t, strings.Contains(page, "func=Approve"), page)
+	uassert.True(t, strings.Contains(page, "passed its 24 hours"), page)
+}
+
+// TestTwoBlocksFreeze: the StrikeLimit-th BLOCK freezes the vault.
+func TestTwoBlocksFreeze(cur realm, t *testing.T) {
+	// BLOCK needs some history to stand out from: six ordinary daily payments
+	id := newVault(cur, t, 50, 100, 200, 100, 50)
+	payHistory(cur, t, id, 6, gnot)
+	var amt int64
+	for a := int64(1); a <= 44; a++ {
+		if _, d := Preview(id, bob, a*gnot); d == "BLOCK" {
+			amt = a * gnot
+			break
+		}
+	}
+	urequire.True(t, amt > 0, "a BLOCK amount exists")
+	testing.SetRealm(testing.NewUserRealm(agent))
+	v, _ := Propose(cross(cur), id, bob, amt)
+	urequire.Equal(t, "BLOCK", v)
+	_, _, strikes, frozen, _ := Status(id)
+	uassert.Equal(t, 1, strikes)
+	uassert.False(t, frozen)
+	v, n := Propose(cross(cur), id, bob, amt)
+	urequire.Equal(t, "BLOCK", v)
+	_, _, strikes, frozen, _ = Status(id)
+	uassert.Equal(t, 2, strikes)
+	uassert.True(t, frozen)
+	_, outcome, _, _, _, _, _ := ReceiptInfo(id, n)
+	uassert.Equal(t, "refused; vault frozen", outcome)
+	uassert.True(t, strings.HasPrefix(Replay(id, n), "verdict=BLOCK "))
+	uassert.AbortsWithMessage(t, cur, "vault: frozen", func() { Propose(cross(cur), id, alice, 1) })
 }

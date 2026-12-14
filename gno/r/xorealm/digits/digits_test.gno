@@ -73,7 +73,7 @@ func TestRecordReceiptReplay(cur realm, t *testing.T) {
 	uassert.True(t, strings.Contains(page, "the net read **7**"), page)
 	uassert.True(t, strings.Contains(page, ".Classify(\""+g[0]+"\")"), page)
 	uassert.True(t, strings.Contains(page, "data:image/svg+xml;base64,"), page)
-	uassert.True(t, strings.Contains(Render(""), "(:receipt/"+strconv.Itoa(n)+")"))
+	uassert.True(t, strings.Contains(Render(""), ":receipt/"+strconv.Itoa(n)+")"))
 	uassert.True(t, strings.Contains(Render("receipt/99999"), "Receipt not found"))
 	uassert.True(t, strings.Contains(Render("receipt/+"+strconv.Itoa(n)), "Receipt not found"))
 	uassert.True(t, strings.Contains(Render("receipt/0"+strconv.Itoa(n)), "Receipt not found"))

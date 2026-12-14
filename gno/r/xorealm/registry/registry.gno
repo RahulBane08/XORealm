@@ -379,7 +379,7 @@ func renderHome(res *mux.ResponseWriter, req *mux.Request) {
 	models.ReverseIterateByOffset(0, renderLimit, func(k string, v any) bool {
 		e := v.(*entry)
 		id, _ := strconv.Atoi(k)
-		b.WriteString("| [" + strconv.Itoa(id) + "](:model/" + strconv.Itoa(id) + ") | " + sanitize.TableCell(e.name) +
+		b.WriteString("| [" + strconv.Itoa(id) + "](" + strings.TrimPrefix(selfPath, "gno.land") + ":model/" + strconv.Itoa(id) + ") | " + sanitize.TableCell(e.name) +
 			" | " + e.shape + " | " + strconv.Itoa(e.bytes) + " | `" + e.sha[:16] + "…` | " +
 			e.uploader.String() + " | " + strconv.FormatInt(e.height, 10) + " |\n")
 		return false

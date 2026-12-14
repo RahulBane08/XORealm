@@ -202,11 +202,11 @@ func TestRenderHomeBounded(cur realm, t *testing.T) {
 		}
 	}
 	home := Render("")
-	uassert.Equal(t, renderLimit, strings.Count(home, "](:model/"))
+	uassert.Equal(t, renderLimit, strings.Count(home, "/registry:model/"))
 	uassert.True(t, strings.Contains(home, "latest "+itoa(renderLimit)+" shown"))
 	newest := 0
 	models.ReverseIterateByOffset(0, 1, func(k string, v any) bool { newest, _ = strconv.Atoi(k); return true })
-	uassert.True(t, strings.Contains(home, "](:model/"+itoa(newest)+")"))
+	uassert.True(t, strings.Contains(home, ":model/"+itoa(newest)+")"))
 }
 
 // TestBadIDs: IDs that were never issued (zero, negative, very large) report
