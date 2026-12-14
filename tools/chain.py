@@ -1,0 +1,117 @@
+"""Small gnokey wrapper: MsgCall transactions and free queries, with a log.
+
+Networks: local (gnodev), onyx (onyx-1 testnet), mainnet (gnoland-1).
+Environment:
+  CITADEL_NET      network name (default local)
+  CITADEL_PASSFILE file holding the keyring passphrase (piped to gnokey on stdin,
+                   never printed); default ../citadel-secrets/keyring-passphrase.txt
+  GNOKEY           gnokey binary (default ~/.gno/bin/gnokey)
+Every call appends its command (long args shortened), output and parsed
+result to the log file the caller passes.
+"""
+import base64
+import json
+import os
+import re
+import subprocess
+import urllib.parse
+import urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+NETS = {
+    "local": ("dev", "http://127.0.0.1:26657"),
+    "onyx": ("onyx-1", "https://rpc.onyx.testnets.gno.land:443"),
+    "mainnet": ("gnoland-1", "https://rpc.gno.land:443"),
+}
+GNOKEY = os.environ.get("GNOKEY", os.path.expanduser("~/.gno/bin/gnokey"))
+DEPLOYER = "g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j"
+
+
+def net():
+    return NETS[os.environ.get("CITADEL_NET", "local")]
+
+
+def realm(name):
+    """Package path of a Citadel realm (or 'gm' for the engine package)."""
+    kind = "p" if name == "gm" else "r"
+    return "gno.land/%s/%s/citadel/%s" % (kind, DEPLOYER, name)
+
+
+def _passphrase():
+    path = os.environ.get("CITADEL_PASSFILE",
+                          os.path.join(HERE, "..", "..", "citadel-secrets", "keyring-passphrase.txt"))
+    return open(path).read().strip()
+
+
+def _short(a):
+    return a if len(a) <= 80 else "<%d chars>" % len(a)
+
+
+def _parse(out):
+    r = {"ok": out.strip().startswith("OK!") or "\nOK!" in out}
+    for k, pat in (("gas_used", r"GAS USED:\s+(\d+)"), ("gas_wanted", r"GAS WANTED:\s+(\d+)"),
+                   ("height", r"HEIGHT:\s+(\d+)"), ("tx", r"TX HASH:\s+(\S+)"),
+                   ("storage_delta", r"STORAGE DELTA:\s+(-?\d+)"), ("storage_fee", r"STORAGE FEE:\s+(\d+)")):
+        m = re.search(pat, out)
+        if m:
+            r[k] = int(m.group(1)) if k not in ("tx",) else m.group(1)
+    m = re.search(r"^\((.*)\)\s*$", out, re.M)
+    if m:
+        r["data"] = m.group(1)
+    if not r["ok"]:
+        r["error"] = out.strip().splitlines()[-1][:300] if out.strip() else "no output"
+    return r
+
+
+def call(log, key, pkg, fn, args=(), gas=10_000_000, send="", max_deposit="100000000ugnot"):
+    """Broadcast a MsgCall signed by keyring key `key`. Returns the parsed result dict."""
+    chain_id, remote = net()
+    fee = gas // 1000 + 1
+    cmd = [GNOKEY, "maketx", "call", "-pkgpath", pkg, "-func", fn]
+    for a in args:
+        cmd += ["-args", str(a)]
+    cmd += ["-gas-wanted", str(gas), "-gas-fee", "%dugnot" % fee, "-max-deposit", max_deposit,
+            "-broadcast", "-chainid", chain_id, "-remote", remote, "-insecure-password-stdin"]
+    if send:
+        cmd += ["-send", send]
+    cmd += [key]
+    p = subprocess.run(cmd, input=_passphrase() + "\n", capture_output=True, text=True)
+    out = p.stdout + p.stderr
+    r = _parse(out)
+    r.update(fn=fn, pkg=pkg, key=key, args=[_short(str(a)) for a in args])
+    log.write("### call %s.%s %s\n%s\n%s\n" % (pkg, fn, " ".join(r["args"]), out.strip(), json.dumps(r)))
+    log.flush()
+    return r
+
+
+def addpkg(log, key, pkgpath, pkgdir, gas=50_000_000, max_deposit="100000000ugnot"):
+    chain_id, remote = net()
+    cmd = [GNOKEY, "maketx", "addpkg", "-pkgpath", pkgpath, "-pkgdir", pkgdir,
+           "-gas-wanted", str(gas), "-gas-fee", "%dugnot" % (gas // 1000 + 1), "-max-deposit", max_deposit,
+           "-broadcast", "-chainid", chain_id, "-remote", remote, "-insecure-password-stdin", key]
+    p = subprocess.run(cmd, input=_passphrase() + "\n", capture_output=True, text=True)
+    out = p.stdout + p.stderr
+    r = _parse(out)
+    r.update(fn="addpkg", pkg=pkgpath)
+    log.write("### addpkg %s\n%s\n%s\n" % (pkgpath, out.strip(), json.dumps(r)))
+    log.flush()
+    return r
+
+
+def query(path, data):
+    """abci_query over JSON-RPC; returns (data string, error string)."""
+    _, remote = net()
+    url = remote.replace(":443", "") + "/abci_query?path=" + urllib.parse.quote('"%s"' % path) + \
+        "&data=0x" + data.encode().hex()
+    with urllib.request.urlopen(url, timeout=60) as f:
+        res = json.load(f)["result"]["response"]["ResponseBase"]
+    d = base64.b64decode(res["Data"]).decode() if res.get("Data") else ""
+    return d, res.get("Error")
+
+
+def qeval(expr):
+    return query("vm/qeval", expr)
+
+
+def qrender(pkg, path=""):
+    return query("vm/qrender", "%s:%s" % (pkg, path))

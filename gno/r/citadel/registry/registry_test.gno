@@ -53,10 +53,10 @@ func TestUploadEvalVerify(cur realm, t *testing.T) {
 	uassert.Equal(t, walletHex, Raw(id))
 	uassert.Equal(t, 8, InBytes(id))
 	// first wallet golden vector
-	uassert.Equal(t, "class=0 scores=13,1,-9 model="+sha, Eval(id, "0007c20300000018"))
-	s, k := EvalBytes(id, raw(t, "0007c20300000018"))
-	uassert.Equal(t, 0, k)
-	uassert.Equal(t, 13, s[0])
+	uassert.Equal(t, "class=1 scores=4,5,-7 model="+sha, Eval(id, "03710e0040360000"))
+	s, k := EvalBytes(id, raw(t, "03710e0040360000"))
+	uassert.Equal(t, 1, k)
+	uassert.Equal(t, 4, s[0])
 }
 
 func TestDigitsUpload(cur realm, t *testing.T) {

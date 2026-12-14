@@ -17,3 +17,5 @@ graphify-out/
 *.npy
 data/
 gno/p/citadel/gm/z_diff_gen_test.gno
+# wallet model tooling caches/runs
+tools/wallet/out/

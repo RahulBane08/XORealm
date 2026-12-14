@@ -26,7 +26,7 @@ def golden(model, gold):
 
 class Golden(unittest.TestCase):
     def test_wallet(self):
-        self.assertEqual(golden("models/wallet/wallet-v2-pre.gm1", "models/wallet/golden-pre.json"), 1300)
+        self.assertEqual(golden("models/wallet/wallet-v2.gm1", "models/wallet/golden.json"), 1300)
 
     def test_digits(self):
         self.assertEqual(golden("models/digits/digits-784-256-10.gm1", "models/digits/golden.json"), 256)
