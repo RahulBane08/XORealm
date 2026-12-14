@@ -243,8 +243,8 @@ func renderReceipt(res *mux.ResponseWriter, req *mux.Request) {
 		b.WriteString("- " + x + "\n")
 	}
 	b.WriteString("\n## Replay it\n\nFree, read-only, from any RPC node:\n\n```\n" +
-		"gnokey query vm/qeval -data '" + selfPath + ".Replay(" + strconv.Itoa(id) + ", " + strconv.Itoa(n) + ")'\n" +
-		"gnokey query vm/qeval -data '" + hubPath() + ".Eval(" + strconv.Itoa(r.modelID) + ", \"" + toHex(r.feat) + "\")'\n```\n")
+		"gnokey query vm/qeval -remote <RPC> -data '" + selfPath + ".Replay(" + strconv.Itoa(id) + ", " + strconv.Itoa(n) + ")'\n" +
+		"gnokey query vm/qeval -remote <RPC> -data '" + hubPath() + ".Eval(" + strconv.Itoa(r.modelID) + ", \"" + toHex(r.feat) + "\")'\n```\n")
 	res.Write(b.String())
 }
 

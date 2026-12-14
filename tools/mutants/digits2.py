@@ -3,7 +3,7 @@
 PKG = "gno/r/xorealm/apps/digits"
 
 MUTANTS = [
-    ("Record is a counted hub Use", "digits.gno", "scores, class := hub.Use(cross(cur), id, inputHex, 0)", "scores, class := hub.EvalHexScores(id, inputHex)", None),
+    ("Record is a counted hub Use", "digits.gno", "return hub.Use(cross(cur), id, in, 0)", "return hub.EvalHexScores(id, in)", None),
     ("no input length check", "digits.gno", "if len(inputHex) != inputHexLen {", "if false && len(inputHex) != inputHexLen {", None),
     ("no model pin check", "digits.gno", "if id == 0 {", "if false && id == 0 {", None),
     ("receipt off by one", "digits.gno", "receipts[(total-1)%MaxReceipts] = &receipt{", "receipts[total%MaxReceipts] = &receipt{", None),
@@ -14,4 +14,5 @@ MUTANTS = [
     ("svg row/col swapped", "digits.gno", "d.WriteString(\"M\" + strconv.Itoa(i%28) + \" \" + strconv.Itoa(i/28)", "d.WriteString(\"M\" + strconv.Itoa(i/28) + \" \" + strconv.Itoa(i%28)", None),
     ("Record returns count-1", "digits.gno", "\treturn total\n}", "\treturn total - 1\n}", None),
     ("non-canonical receipt id accepted", "digits.gno", "strconv.Itoa(n) != req.GetVar(\"n\") || ", "", None),
+    ('a paid model falls back to the free read', 'digits.gno', '\tif hub.Fee(id) == 0 {', '\tif true {', None),
 ]

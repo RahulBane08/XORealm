@@ -265,3 +265,34 @@ func TestRenderMarket(cur realm, t *testing.T) {
 	uassert.True(t, strings.Contains(tag, ":model/"+itoa(id)+")"))
 	uassert.Equal(t, "# Tag not found\n", Render("tag/Bad"))
 }
+
+// Review fixes (Codex T8): bounded SelfTest, capped ByTag offset, settled
+// credit leaves no entry, size checks before work.
+func TestReviewFixes(cur realm, t *testing.T) {
+	id := walletID(cur, t)
+	testing.SetRealm(testing.NewUserRealm(alice))
+	if Tests(id) == 0 {
+		AddTest(cross(cur), id, golden, 1)
+	}
+	n := Tests(id)
+	_, r := SelfTest(id, -100000, 100000)
+	uassert.Equal(t, n, r)
+	_, r = SelfTest(id, 1, 9223372036854775807)
+	uassert.Equal(t, n-1, r)
+	uassert.PanicsWithMessage(t, cur, "hub: bad page", func() { ByTag("wallet-risk", MaxOffset+1, 1) })
+	uassert.AbortsWithMessage(t, cur, "hub: bad labels", func() {
+		SetListing(cross(cur), id, "W", "wallet-risk", "", "", strings.Repeat(",", MaxLabels*(MaxLabelLen+1)+1), "", 0)
+	})
+	testing.SetRealm(testing.NewUserRealm(bob))
+	uassert.AbortsWithMessage(t, cur, "gm: bad input length", func() { Use(cross(cur), id, golden+golden, 0) })
+	// a settled payer leaves no credit entry
+	payer := chain.PackageAddress("gno.land/r/test/settled")
+	testing.SetOriginSend(ugnot(9))
+	testing.IssueCoins(chain.PackageAddress(selfPath), ugnot(9))
+	Deposit(cross(cur), payer)
+	testing.SetOriginSend(nil)
+	urequire.True(t, credit.Has(payer.String()))
+	testing.SetRealm(testing.NewCodeRealm("gno.land/r/test/settled"))
+	Withdraw(cross(cur), 9)
+	uassert.False(t, credit.Has(payer.String()))
+}

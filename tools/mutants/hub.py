@@ -19,6 +19,8 @@ MUTANTS = [
     ("non-canonical model id accepted", "hub.gno", "strconv.Itoa(id) != req.GetVar(\"id\") || ", "", None),
 ]
 
+# Not mutated (equivalent, cost only): the labelsCSV size pre-check and Use's
+# input-length pre-check; without them the same panic comes later, after more work.
 MUTANTS += [
     ("listing: no creator check", "market.gno", "\tif e.uploader != caller {", "\tif false && e.uploader != caller {", None),
     ("title cap off by one", "market.gno", "len(title) > MaxTitle", "len(title) > MaxTitle+1", None),
@@ -51,8 +53,12 @@ MUTANTS += [
     ("maxFee ignored", "market.gno", "if fee > maxFee {", "if false && fee > maxFee {", None),
     ("user underpay accepted", "market.gno", "if sentUgnot() != fee {", "if sentUgnot() > fee {", None),
     ("realm credit not checked", "market.gno", "\t\tif c < fee {", "\t\tif false && c < fee {", None),
-    ("realm credit not debited", "market.gno", "credit.Set(caller.String(), c-fee)", "credit.Set(caller.String(), c)", None),
+    ("realm credit not debited", "market.gno", "setCredit(caller, c-fee)", "setCredit(caller, c)", None),
     ("creator not paid", "market.gno", "\t\tpay(cur, e.uploader, fee)", "\t\t_ = e", None),
     ("use not counted", "market.gno", "uses.Set(k, count(&uses, k)+1)", "uses.Set(k, count(&uses, k))", None),
     ("non-ugnot send accepted", "market.gno", "len(sent) != 1 || sent[0].Denom != \"ugnot\" ||", "len(sent) != 1 ||", None),
+    ('SelfTest clamps a negative start', 'market.gno', '\tif from < 0 {\n\t\tfrom = 0\n\t}\n', '\n', None),
+    ('SelfTest bounds n', 'market.gno', '\tif n > len(ts) {\n\t\tn = len(ts) // also keeps from+n from overflowing\n\t}\n', '\n', None),
+    ('ByTag offset capped', 'market.gno', ' || offset > MaxOffset {', ' {', None),
+    ('settled credit is removed', 'market.gno', '\tif v == 0 {\n\t\tcredit.Remove(a.String())\n\t\treturn\n\t}\n', '\n', None),
 ]

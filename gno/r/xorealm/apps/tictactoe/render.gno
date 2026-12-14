@@ -98,6 +98,6 @@ func renderGame(res *mux.ResponseWriter, req *mux.Request) {
 		}
 		b.WriteString("| " + strconv.Itoa(i+1) + " | " + by + " | " + strconv.Itoa(m.cell) + " | " + sc + " | " + rp + " |\n")
 	}
-	b.WriteString("\nReplay any AI move for free: `gnokey query vm/qeval -data '" + selfPath + ".Replay(<game>, <move>)'`.\n")
+	b.WriteString("\nReplay any AI move for free: `gnokey query vm/qeval -remote <RPC> -data '" + selfPath + ".Replay(<game>, <move>)'`.\n")
 	res.Write(b.String())
 }

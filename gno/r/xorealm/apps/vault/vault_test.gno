@@ -478,3 +478,19 @@ func TestProposalCountsOneHubUse(cur realm, t *testing.T) {
 	uassert.AbortsWithMessage(t, cur, "vault: over the per-payment cap", func() { Propose(cross(cur), id, alice, 3*gnot) })
 	uassert.Equal(t, n+1, hub.Uses(m))
 }
+
+// A fee set by the model's uploader does not stall the vault.
+func TestPaidModelDoesNotStall(cur realm, t *testing.T) {
+	id := newVault(cur, t, 2, 10, 100, 2, 20)
+	m := hub.ByHash(WalletModelSha256)
+	_, _, _, _, up, _ := hub.Info(m)
+	testing.SetRealm(testing.NewUserRealm(address(up)))
+	hub.SetFee(cross(cur), m, 1)
+	u := hub.Uses(m)
+	testing.SetRealm(testing.NewUserRealm(agent))
+	v, _ := Propose(cross(cur), id, alice, gnot)
+	uassert.Equal(t, "ALLOW", v)
+	uassert.Equal(t, u, hub.Uses(m))
+	testing.SetRealm(testing.NewUserRealm(address(up)))
+	hub.SetFee(cross(cur), m, 0)
+}

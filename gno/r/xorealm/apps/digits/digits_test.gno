@@ -151,3 +151,21 @@ func TestRecordCountsOneHubUse(cur realm, t *testing.T) {
 	Record(cross(cur), in)
 	uassert.Equal(t, u+1, hub.Uses(id))
 }
+
+// A fee set by the model's uploader does not stall Record.
+func TestPaidModelDoesNotStall(cur realm, t *testing.T) {
+	register(cur, t)
+	m := hub.ByHash(ModelSha256)
+	_, _, _, _, up, _ := hub.Info(m)
+	testing.SetRealm(testing.NewUserRealm(address(up)))
+	hub.SetFee(cross(cur), m, 1)
+	u := hub.Uses(m)
+	testing.SetRealm(testing.NewUserRealm(alice))
+	g := goldenLines()[0]
+	n := Record(cross(cur), g[0])
+	c, _, _, _ := Receipt(n)
+	uassert.Equal(t, g[2], strconv.Itoa(c))
+	uassert.Equal(t, u, hub.Uses(m))
+	testing.SetRealm(testing.NewUserRealm(address(up)))
+	hub.SetFee(cross(cur), m, 0)
+}

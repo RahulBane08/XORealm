@@ -194,3 +194,26 @@ func TestCounterfactualAndReplay(t *testing.T) {
 	ok, _, _ = Replay(fixed(9, 1, 1), f, sc, Review)
 	uassert.False(t, ok)
 }
+
+// Review fixes (Codex T8).
+func TestNoOverflowAndNoFutureCounts(t *testing.T) {
+	const maxI = int64(9223372036854775807)
+	s := NewState(Limits{PerTx: MaxAmount, PerDay: MaxAmount, Lifetime: maxI, NewPerDay: MaxAmount, RecipientsPerDay: 3}, t0)
+	s.Confirm("a")
+	s.LifetimePaid = maxI - 5
+	uassert.Equal(t, "over the lifetime cap", s.Check("a", MaxAmount, maxI, t0))
+	uassert.Equal(t, "", s.Check("a", 5, big, t0))
+	// a payment recorded later is not in an earlier window
+	f := newS()
+	f.Record("a", 1, 7200)
+	c, sum, nw, r := f.Window(3600, "b")
+	uassert.Equal(t, int64(0), c)
+	uassert.Equal(t, int64(0), sum)
+	uassert.Equal(t, int64(0), nw)
+	uassert.Equal(t, 1, r)
+	// a model that overwrites the caller's slice cannot fake a replay
+	rec := []int{9, 1, 1}
+	liar := func(string) []int { rec[0] = 8; return rec }
+	ok, _, _ := Replay(liar, zero, rec, Allow)
+	uassert.False(t, ok)
+}

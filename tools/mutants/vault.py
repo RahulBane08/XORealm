@@ -6,7 +6,7 @@ the code disagree with that sentence."""
 PKG = "gno/r/xorealm/apps/vault"
 
 MUTANTS = [
-    ("the decision is a counted hub Use", "vault.gno", "scores, _ := hub.Use(cross(cur), model, toHex(feat), 0)", "scores, _ := hub.EvalBytes(model, feat)", None),
+    ("the decision is a counted hub Use", "vault.gno", "s, _ := hub.Use(cross(cur), id, toHex(feat), 0)", "s, _ := hub.EvalBytes(id, feat)", None),
     ("frozen first", "vault.gno", "\tif v.frozen {\n\t\tpanic(\"vault: frozen\")", "\tif false && v.frozen {\n\t\tpanic(\"vault: frozen\")", None),
     ("guard reason enforced", "vault.gno", "if r := v.Check(to.String(), amount, v.balance, t); r != \"\" {", "if r := v.Check(to.String(), amount, v.balance, t); false && r != \"\" {", None),
     ("only the agent may propose", "vault.gno", "if caller != v.agent {", "if caller == \"\" {", None),
@@ -28,4 +28,5 @@ MUTANTS = [
     ("only the owner deposits", "vault.gno", "\tv := ownerOf(id, cur.Previous().Address())\n\tif v.balance+sent[0].Amount > MaxAmount {", "\tv := get(id)\n\tif v.balance+sent[0].Amount > MaxAmount {", None),
     ("one spelling per address", "vault.gno", "return address(strings.ToLower(a.String()))", "return address(strings.TrimSpace(a.String()))", None),
     ("an expired hold is not shown as held", "vault.gno", "return v.pending != nil && t-v.pending.created < ReviewTTL", "return v.pending != nil", None),
+    ('a paid model falls back to the free read', 'vault.gno', '\tif hub.Fee(id) == 0 {', '\tif true {', None),
 ]

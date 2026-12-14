@@ -188,3 +188,23 @@ func TestGasMove(cur realm, t *testing.T) {
 	g := NewGame(cross(cur))
 	Move(cross(cur), g, 4)
 }
+
+// A fee set by the model's uploader does not stall games: the move falls
+// back to the free read and counts no hub use.
+func TestPaidModelDoesNotStall(cur realm, t *testing.T) {
+	publish(cur, t)
+	m := hub.ByHash(ModelSha256)
+	_, _, _, _, up, _ := hub.Info(m)
+	testing.SetRealm(testing.NewUserRealm(address(up)))
+	hub.SetFee(cross(cur), m, 1)
+	u := hub.Uses(m)
+	testing.SetRealm(testing.NewUserRealm(alice))
+	g := NewGame(cross(cur))
+	ai, st := Move(cross(cur), g, 4)
+	uassert.Equal(t, "your move", st)
+	uassert.True(t, ai >= 0)
+	uassert.Equal(t, u, hub.Uses(m))
+	uassert.True(t, strings.HasPrefix(Replay(g, 2), "ok "))
+	testing.SetRealm(testing.NewUserRealm(address(up)))
+	hub.SetFee(cross(cur), m, 0)
+}

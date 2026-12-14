@@ -460,8 +460,8 @@ func renderModel(res *mux.ResponseWriter, req *mux.Request) {
 	if desc != "" {
 		b.WriteString(sanitize.InlineText(desc) + "\n\n")
 	}
-	b.WriteString("## Run it\n\nFree, read-only, from any RPC node:\n\n```\ngnokey query vm/qeval -data '" + pkg + ".Eval(" + strconv.Itoa(id) + ", \"<input hex>\")'\n```\n\n")
+	b.WriteString("## Run it\n\nFree, read-only, from any RPC node:\n\n```\ngnokey query vm/qeval -remote <RPC> -data '" + pkg + ".Eval(" + strconv.Itoa(id) + ", \"<input hex>\")'\n```\n\n")
 	b.WriteString("Check the pin: `" + pkg + ".Verify(" + strconv.Itoa(id) + ")` re-hashes the stored bytes; `Raw(" + strconv.Itoa(id) + ")` returns them as hex.\n\n")
-	b.WriteString("## Call it from your realm\n\n```go\nimport \"" + pkg + "\"\n\nid := hub.ByHash(\"" + e.sha + "\") // pin by hash\nif id == 0 {\n\tpanic(\"model not on the hub\")\n}\nscores, class := hub.Use(cross, id, inputHex, " + strconv.FormatInt(Fee(id), 10) + ") // paid + counted; hub.EvalHexScores(id, inputHex) is free\n```\n")
+	b.WriteString("## Call it from your realm\n\n```go\nimport \"" + pkg + "\"\n\nid := hub.ByHash(\"" + e.sha + "\") // pin by hash\nif id == 0 {\n\tpanic(\"model not on the hub\")\n}\nscores, class := hub.Use(cross(cur), id, inputHex, " + strconv.FormatInt(Fee(id), 10) + ") // paid + counted; hub.EvalHexScores(id, inputHex) is free\n```\n")
 	res.Write(b.String())
 }

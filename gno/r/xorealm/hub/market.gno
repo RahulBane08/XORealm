@@ -23,8 +23,9 @@ const (
 	MaxTests = 32
 	// MaxFee is the highest per-call fee a creator may set, in ugnot.
 	MaxFee int64 = 1_000_000_000_000
-	// MaxPage is the longest ByTag page.
-	MaxPage = 50
+	// MaxPage is the longest ByTag page; MaxOffset bounds how far it skips.
+	MaxPage   = 50
+	MaxOffset = 1000
 )
 
 // listing is the creator-set description of a model. The model bytes and
@@ -98,6 +99,9 @@ func SetListing(cur realm, id int, title, tag, desc, inputFormat, labelsCSV, lic
 	if len(inputFormat) > MaxInFmt {
 		panic("hub: bad input format")
 	}
+	if len(labelsCSV) > MaxLabels*(MaxLabelLen+1) {
+		panic("hub: bad labels")
+	}
 	if labelsCSV != "" {
 		ls := strings.Split(labelsCSV, ",")
 		if len(ls) > MaxLabels || len(ls) != e.model.Classes() {
@@ -155,9 +159,9 @@ func Successor(id int) int {
 
 // ByTag returns up to limit model IDs listed under tag, newest first,
 // skipping offset. Panics: "hub: bad page" (limit outside 1..MaxPage or
-// offset below 0).
+// offset outside 0..MaxOffset).
 func ByTag(tag string, offset, limit int) []int {
-	if limit < 1 || limit > MaxPage || offset < 0 {
+	if limit < 1 || limit > MaxPage || offset < 0 || offset > MaxOffset {
 		panic("hub: bad page")
 	}
 	var out []int
@@ -213,7 +217,8 @@ func testsOf(id int) []testCase {
 // Tests returns the number of test cases of model id.
 func Tests(id int) int { return len(testsOf(id)) }
 
-// Test returns test case i of model id. Panics: "hub: unknown test".
+// Test returns test case i of model id. Panics: "hub: unknown model",
+// "hub: unknown test".
 func Test(id, i int) (inputHex string, expected int) {
 	ts := testsOf(id)
 	if i < 0 || i >= len(ts) {
@@ -228,10 +233,13 @@ func Test(id, i int) (inputHex string, expected int) {
 func SelfTest(id, from, n int) (passed, ran int) {
 	ts := testsOf(id)
 	m := get(id).model
+	if from < 0 {
+		from = 0
+	}
+	if n > len(ts) {
+		n = len(ts) // also keeps from+n from overflowing
+	}
 	for i := from; i < from+n && i < len(ts); i++ {
-		if i < 0 {
-			continue
-		}
 		if _, c := m.EvalHex(ts[i].input); c == ts[i].expected {
 			passed++
 		}
@@ -241,7 +249,8 @@ func SelfTest(id, from, n int) (passed, ran int) {
 }
 
 // SetFee sets the per-call fee of model id in ugnot (0 = free). Only its
-// creator may call it. Panics: "hub: not the creator", "hub: bad fee".
+// creator may call it. Panics: "hub: unknown model", "hub: not the creator",
+// "hub: bad fee".
 func SetFee(cur realm, id int, feeUgnot int64) {
 	owned(id, cur.Previous().Address())
 	if feeUgnot < 0 || feeUgnot > MaxFee {
@@ -315,9 +324,18 @@ func Withdraw(cur realm, amount int64) {
 	if amount > c {
 		panic("hub: credit too low")
 	}
-	credit.Set(caller.String(), c-amount)
+	setCredit(caller, c-amount)
 	pay(cur, caller, amount)
 	chain.Emit("Withdraw", "to", caller.String(), "amount", strconv.FormatInt(amount, 10))
+}
+
+// setCredit stores v, dropping the entry at zero so settled payers leave no state.
+func setCredit(a address, v int64) {
+	if v == 0 {
+		credit.Remove(a.String())
+		return
+	}
+	credit.Set(a.String(), v)
 }
 
 func pay(cur realm, to address, amount int64) {
@@ -339,6 +357,9 @@ func pay(cur realm, to address, amount int64) {
 // "hub: fee not paid".
 func Use(cur realm, id int, inputHex string, maxFee int64) ([]int, int) {
 	e := get(id)
+	if len(inputHex) != 2*e.model.InBytes() {
+		panic("gm: bad input length")
+	}
 	scores, class := e.model.EvalHex(inputHex)
 	fee := Fee(id)
 	if fee > maxFee {
@@ -355,7 +376,7 @@ func Use(cur realm, id int, inputHex string, maxFee int64) ([]int, int) {
 		if c < fee {
 			panic("hub: fee not paid")
 		}
-		credit.Set(caller.String(), c-fee)
+		setCredit(caller, c-fee)
 	}
 	if fee > 0 {
 		pay(cur, e.uploader, fee)

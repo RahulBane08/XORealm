@@ -79,13 +79,22 @@ func Classify(inputHex string) string {
 	return hub.Eval(modelID(), inputHex)
 }
 
+// A paid listing must not stall this realm (the hub lets the first uploader
+// set a fee): with a fee, it falls back to the free read, which counts no use.
+func useModel(cur realm, id int, in string) ([]int, int) {
+	if hub.Fee(id) == 0 {
+		return hub.Use(cross(cur), id, in, 0)
+	}
+	return hub.EvalHexScores(id, in)
+}
+
 // Record classifies inputHex like Classify, stores a receipt, emits a
 // "DigitRead" event and returns the receipt number. Anyone may call it.
 // Panics as Classify does.
 func Record(cur realm, inputHex string) int {
 	checkInput(inputHex)
 	id := modelID()
-	scores, class := hub.Use(cross(cur), id, inputHex, 0) // counted on the hub; the model is free
+	scores, class := useModel(cur, id, inputHex)
 	total++
 	receipts[(total-1)%MaxReceipts] = &receipt{input: strings.ToLower(inputHex), scores: scores, class: class,
 		model: id, height: runtime.ChainHeight(), caller: cur.Previous().Address()}
@@ -165,7 +174,7 @@ func renderReceipt(res *mux.ResponseWriter, req *mux.Request) {
 	}
 	b.WriteString("\nModel " + strconv.Itoa(r.model) + " (`" + ModelSha256 + "`), height " +
 		strconv.FormatInt(r.height, 10) + ", recorded by " + r.caller.String() + ".\n\n")
-	b.WriteString("## Replay it\n\nAnyone can re-run this exact evaluation for free:\n\n```\ngnokey query vm/qeval -data '" +
+	b.WriteString("## Replay it\n\nAnyone can re-run this exact evaluation for free:\n\n```\ngnokey query vm/qeval -remote <RPC> -data '" +
 		selfPath + ".Classify(\"" + r.input + "\")'\n```\n")
 	res.Write(b.String())
 }

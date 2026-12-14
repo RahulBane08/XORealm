@@ -397,6 +397,17 @@ func modelFn(id int) guard.Model {
 	}
 }
 
+// A paid listing must not stall this realm (the hub lets the first uploader
+// set a fee): with a fee, it falls back to the free read, which counts no use.
+func useModel(cur realm, id int, feat string) []int {
+	if hub.Fee(id) == 0 {
+		s, _ := hub.Use(cross(cur), id, toHex(feat), 0)
+		return s
+	}
+	s, _ := hub.EvalBytes(id, feat)
+	return s
+}
+
 // judge evaluates the model and the policy on a feature string.
 func judge(model int, feat string) ([]int, int) { return guard.Judge(modelFn(model), feat) }
 
@@ -455,7 +466,7 @@ func Propose(cur realm, id int, to address, amount int64) (string, int) {
 	v.checkLimits(to, amount, t)
 	model := walletModel()
 	feat := v.featuresFor(to.String(), amount, t)
-	scores, _ := hub.Use(cross(cur), model, toHex(feat), 0) // counted on the hub; the wallet model is free
+	scores := useModel(cur, model, feat)
 	d := decide(scores, feat)
 	r := &receipt{time: t, height: 0, to: to, amount: amount, feat: feat, scores: scores, verdict: d,
 		modelID: model, confirmed: v.IsConfirmed(to.String())}

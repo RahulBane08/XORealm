@@ -19,8 +19,9 @@ MUTANTS = [
     ("a win beats a full board", "tictactoe.gno", "\tswitch winnerOf(b) {", "\tif full(b) {\n\t\treturn Draw\n\t}\n\tswitch winnerOf(b) {", None),
     ("O bits start at 9", "tictactoe.gno", "x |= 1 << uint(9+i)", "x |= 1 << uint(8+i)", None),
     ("the AI waits when the game is over", "tictactoe.gno", "\tif g.state == Playing {\n\t\tin := Input", "\tif true {\n\t\tin := Input", None),
-    ("the AI move is a counted hub Use", "tictactoe.gno", "scores, _ := hub.Use(cross(cur), g.model, in, 0)", "scores, _ := hub.EvalHexScores(g.model, in)", None),
+    ("the AI move is a counted hub Use", "tictactoe.gno", "s, _ := hub.Use(cross(cur), id, in, 0)", "s, _ := hub.EvalHexScores(id, in)", None),
     ("replay compares scores", "tictactoe.gno", " && hub.JoinInts(scores) == hub.JoinInts(m.scores)", "", None),
     ("replay compares the cell", "tictactoe.gno", " && cell == m.cell", "", None),
     ("replay compares the input", "tictactoe.gno", "if Input(before) == m.input && ", "if ", None),
+    ('a paid model falls back to the free read', 'tictactoe.gno', '\tif hub.Fee(id) == 0 {', '\tif true {', None),
 ]

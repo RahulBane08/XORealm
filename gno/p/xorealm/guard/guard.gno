@@ -113,14 +113,14 @@ func (s *State) Window(t int64, to string) (count, sum, newSum int64, recipients
 	nh := t / 3600
 	for i := 0; i < 168; i++ {
 		b := s.Week[i]
-		if b.Count > 0 && nh-b.Hour <= 24 {
+		if b.Count > 0 && nh-b.Hour >= 0 && nh-b.Hour <= 24 {
 			count += b.Count
 			sum += b.Sum
 		}
 	}
 	seen := []string{to}
 	for i, h := range s.Hist {
-		if nh-h.Time/3600 <= 24 {
+		if h.Time <= t && nh-h.Time/3600 <= 24 {
 			if !s.HistConf[i] {
 				newSum += h.Amount
 			}
@@ -133,7 +133,8 @@ func (s *State) Window(t int64, to string) (count, sum, newSum int64, recipients
 }
 
 // Check returns "" or the first hard limit that paying amount to to at
-// time t, from a balance of bal, would break:
+// time t, from a balance of bal, would break (t must not precede recorded
+// payments; later records are ignored):
 //
 //	"amount must be positive", "over the per-payment cap",
 //	"over the 24h cap", "over the lifetime cap", "insufficient balance",
@@ -147,10 +148,11 @@ func (s *State) Check(to string, amount, bal, t int64) string {
 		return "over the per-payment cap"
 	}
 	count, sum, newSum, recipients := s.Window(t, to)
-	if sum+amount > s.PerDay {
+	// limits are compared by subtraction so no sum can overflow int64
+	if amount > s.PerDay-sum {
 		return "over the 24h cap"
 	}
-	if s.LifetimePaid+amount > s.Lifetime {
+	if amount > s.Lifetime-s.LifetimePaid {
 		return "over the lifetime cap"
 	}
 	if amount > bal {
@@ -162,7 +164,7 @@ func (s *State) Check(to string, amount, bal, t int64) string {
 	if recipients > s.RecipientsPerDay {
 		return "too many recipients in 24h"
 	}
-	if !contains(s.Confirmed, to) && newSum+amount > s.NewPerDay {
+	if !contains(s.Confirmed, to) && amount > s.NewPerDay-newSum {
 		return "over the 24h cap for unconfirmed recipients"
 	}
 	return ""
@@ -266,7 +268,9 @@ func (s *State) Counterfactual(m Model, to string, amount, bal, t int64) string 
 // Replay re-runs m and the policy on a recorded decision's feature bytes and
 // reports whether both the scores and the verdict match the record.
 func Replay(m Model, feat string, scores []int, verdict int) (ok bool, gotScores []int, gotVerdict int) {
+	want := append([]int{}, scores...) // a model may reuse the caller's slice
 	gotScores, gotVerdict = Judge(m, feat)
+	scores = want
 	if len(gotScores) != len(scores) || gotVerdict != verdict {
 		return false, gotScores, gotVerdict
 	}

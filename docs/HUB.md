@@ -13,7 +13,7 @@ SetListing(cur realm, id int, title, tag, desc, inputFormat, labelsCSV, license 
 //   supersedes: set once (frozen); a finished same-creator model with a lower id and no successor yet (linear chain)
 //   labels: count must equal the model's outputs
 Listing(id int) (title, tag, desc, inputFormat, labelsCSV, license string, supersedes int)
-ByTag(tag string, offset, limit int) []int   // tag index (stale entries removed on edit), newest first, limit <= 50
+ByTag(tag string, offset, limit int) []int   // tag index (stale entries removed on edit), newest to oldest, limit <= 50, offset <= 1000
 
 // --- on-chain test cases (creator only) ---
 const MaxTests = 32
@@ -27,20 +27,23 @@ Deposit(cur, forAddr address)   // user call with -send ugnot: credit[forAddr] +
 Withdraw(cur, amount int64)     // caller takes back unused credit
 Credit(addr address) int64
 Use(cur, id, inputHex string, maxFee int64) (scores []int, class int)
-//   validates input first; fee > maxFee -> "hub: fee above maxFee".
-//   user call: OriginSend must be exactly fee ugnot (also 0 for free) -> else "hub: wrong fee".
+//   checks the input before anything else; fee > maxFee -> "hub: fee above maxFee".
+//   user call: OriginSend must be exactly fee ugnot (also 0 for free) -> else "hub: wrong fee"
+//   (a non-ugnot send: "hub: send ugnot only"). Input length is checked before any work.
 //   realm call: credit[previous realm] -= fee -> short = "hub: fee not paid".
 //   pays exactly fee to the creator, uses[id]++, emits ModelUsed(id, caller, fee).
 Uses(id int) int
 ```
 
-Render: `""` = browse (newest 50, tag filter links, counts) · `?tag=game` · `model/<id>` = listing, sha, size, shape, gas estimate (one eval, measured per shape), SelfTest passed/total, uses, fee, `supersedes` link, and a copy-paste snippet:
+Render: `""` = browse (newest 50, tag links, uses, fee) · `tag/<tag>` = one tag · `model/<id>` = listing, sha, size, shape, test-case count with the `SelfTest` call to run (Render never evaluates), uses, fee, `supersedes`/successor links, and a copy-paste snippet:
 
 ```go
 import "gno.land/r/<deployer>/xorealm/hub"
 id := hub.ByHash("<sha>")              // pin by hash, not by ID
 if id == 0 { panic("model not on hub") }        // check before calling
-scores, class := hub.Use(cross, id, inputHex, maxFee) // or hub.EvalHexScores(id, inputHex): free
+scores, class := hub.Use(cross(cur), id, inputHex, maxFee) // or hub.EvalHexScores(id, inputHex): free
 ```
 
 Decided after Codex round 1: OriginSend for direct calls + deposited credit for realm calls (a bare transfer earns nothing); listing stays editable, sha and supersedes never change.
+
+Codex review T8 fixes: bounded SelfTest (negative start, huge n), ByTag offset cap, settled credit removed, size checks before work. Apps on the hub fall back to the free read when a model has a fee (its original uploader sets it), so a fee can never stall them.

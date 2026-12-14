@@ -154,6 +154,17 @@ func Pick(scores []int, b [9]int) int {
 	return best
 }
 
+// A paid listing must not stall this realm (the hub lets the first uploader
+// set a fee): with a fee, it falls back to the free read, which counts no use.
+func useModel(cur realm, id int, in string) []int {
+	if hub.Fee(id) == 0 {
+		s, _ := hub.Use(cross(cur), id, in, 0)
+		return s
+	}
+	s, _ := hub.EvalHexScores(id, in)
+	return s
+}
+
 // NewGame starts a game for the caller, who plays X and moves first.
 // It returns the game ID. Panics: "tictactoe: model not on the hub".
 func NewGame(cur realm) int {
@@ -193,7 +204,7 @@ func Move(cur realm, gameID int, cell int) (int, string) {
 	ai := -1
 	if g.state == Playing {
 		in := Input(g.board)
-		scores, _ := hub.Use(cross(cur), g.model, in, 0)
+		scores := useModel(cur, g.model, in)
 		ai = Pick(scores, g.board)
 		g.board[ai] = O
 		g.moves = append(g.moves, move{cell: ai, by: O, input: in, scores: scores, height: h})
