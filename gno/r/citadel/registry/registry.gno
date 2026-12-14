@@ -5,7 +5,8 @@
 // limit: Begin declares the name, the byte length and the SHA-256; Append
 // adds chunks; Finish recomputes the hash over the stored bytes, checks it
 // against the declared one, validates the model with gm.Parse, and freezes
-// it under a new numeric ID. A finished model never changes.
+// it under its upload ID (uploads and models share one ID sequence, so model
+// IDs can skip numbers). A finished model never changes.
 //
 // Eval and the read functions are non-crossing: other realms import this
 // package and call them directly, and anyone can call them for free with a
@@ -183,7 +184,7 @@ func Append(cur realm, uploadID int, chunk []byte) int {
 	return len(u.buf)
 }
 
-// Finish completes the upload and returns the new model ID. Only the
+// Finish completes the upload and returns the model ID, which is the upload ID. Only the
 // uploader may call it. It checks, in order: every declared byte arrived;
 // the SHA-256 of the received bytes equals the declared hash; no finished
 // model has this hash; the bytes parse as a valid GM1 model (gm.Parse). It

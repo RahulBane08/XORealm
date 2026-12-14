@@ -37,7 +37,7 @@ model. The caps bound the loss; the model triages and explains. This follows the
 "AI agents with user-set limits" direction (gnolang/gno#5661).
 
 **How we checked it.** Gno == Python on 1,556 model goldens, 1,000 random nets and 2,565 vault
-decisions made through the realm; 69 mutants across the four packages, all caught; gas budgets in
+decisions made through the realm; 72 mutants across the four packages, all caught; gas budgets in
 CI. Every claim maps to a re-runnable check in docs/CLAIMS.md.
 
 **Scope.** The wallet model is trained on synthetic data, and a patient attacker who mimics normal

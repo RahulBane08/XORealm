@@ -14,6 +14,7 @@ import json
 import os
 import re
 import subprocess
+import time
 import urllib.parse
 import urllib.request
 
@@ -65,6 +66,17 @@ def _parse(out):
     return r
 
 
+def _run(cmd):
+    """Run a signed gnokey command; retry up to 3 times when the node has not yet
+    seen the previous transaction's sequence ("signature verification failed")."""
+    for attempt in range(4):
+        p = subprocess.run(cmd, input=_passphrase() + "\n", capture_output=True, text=True)
+        out = p.stdout + p.stderr
+        if "signature verification failed" not in out or attempt == 3:
+            return out
+        time.sleep(3)
+
+
 def call(log, key, pkg, fn, args=(), gas=10_000_000, send="", max_deposit="100000000ugnot"):
     """Broadcast a MsgCall signed by keyring key `key`. Returns the parsed result dict."""
     chain_id, remote = net()
@@ -77,8 +89,7 @@ def call(log, key, pkg, fn, args=(), gas=10_000_000, send="", max_deposit="10000
     if send:
         cmd += ["-send", send]
     cmd += [key]
-    p = subprocess.run(cmd, input=_passphrase() + "\n", capture_output=True, text=True)
-    out = p.stdout + p.stderr
+    out = _run(cmd)
     r = _parse(out)
     r.update(fn=fn, pkg=pkg, key=key, args=[_short(str(a)) for a in args])
     log.write("### call %s.%s %s\n%s\n%s\n" % (pkg, fn, " ".join(r["args"]), out.strip(), json.dumps(r)))
@@ -91,8 +102,7 @@ def addpkg(log, key, pkgpath, pkgdir, gas=50_000_000, max_deposit="100000000ugno
     cmd = [GNOKEY, "maketx", "addpkg", "-pkgpath", pkgpath, "-pkgdir", pkgdir,
            "-gas-wanted", str(gas), "-gas-fee", "%dugnot" % (gas // 1000 + 1), "-max-deposit", max_deposit,
            "-broadcast", "-chainid", chain_id, "-remote", remote, "-insecure-password-stdin", key]
-    p = subprocess.run(cmd, input=_passphrase() + "\n", capture_output=True, text=True)
-    out = p.stdout + p.stderr
+    out = _run(cmd)
     r = _parse(out)
     r.update(fn="addpkg", pkg=pkgpath)
     log.write("### addpkg %s\n%s\n%s\n" % (pkgpath, out.strip(), json.dumps(r)))

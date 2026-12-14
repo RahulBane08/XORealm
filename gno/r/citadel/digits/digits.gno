@@ -3,7 +3,8 @@
 //
 // Classify is free: call it with a vm/qeval query, no wallet needed.
 // Record runs the same evaluation in a transaction and keeps a receipt (the
-// input, the scores, the class, the model hash, the height and the caller),
+// input, the scores, the class, the registry ID of the pinned model, the
+// height and the caller),
 // which Render draws and which anyone can replay with qeval.
 //
 // Input: 98 bytes as 196 hex characters. Bit i (i = row*28 + col of the 28x28

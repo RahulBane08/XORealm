@@ -31,4 +31,7 @@ MUTANTS = [
     ("BLOCK wins a tie with REVIEW", "vault.gno", "\tif scores[2] == top {\n\t\treturn Block\n\t}\n\tif scores[1] == top {", "\tif scores[1] == top {\n\t\treturn Review\n\t}\n\tif scores[2] == top {", None),
     ("lookalikes never ALLOW", "vault.gno", "if (feat[NearBit/8]>>uint(NearBit%8))&1 == 1 {", "if false && (feat[NearBit/8]>>uint(NearBit%8))&1 == 1 {", None),
     ("24h window counts 25 hour buckets", "vault.gno", "if b.count > 0 && nh-b.hour <= 24 {", "if b.count > 0 && nh-b.hour < 24 {", None),
+    ("revoking the agent cancels a held payment", "vault.gno", "\tv.agent = \"\"\n\tv.dropHeld(", "\tv.agent = \"\"\n\t_ = (", None),
+    ("replacing the agent cancels a held payment", "vault.gno", "\tv.dropHeld(\"cancelled: the agent was replaced\")", "\t_ = \"cancelled: the agent was replaced\"", None),
+    ("only the owner deposits", "vault.gno", "\tv := ownerOf(id, cur.Previous().Address())\n\tif v.balance+sent[0].Amount > MaxAmount {", "\tv := get(id)\n\tif v.balance+sent[0].Amount > MaxAmount {", None),
 ]

@@ -322,3 +322,41 @@ func TestRender(cur realm, t *testing.T) {
 	uassert.True(t, strings.Contains(Render("vault/0"+itoa(id)), "Vault not found"))
 	uassert.True(t, strings.Contains(Render("vault/"+itoa(id)+"/receipt/99"), "Receipt not found"))
 }
+
+// TestAgentChangeCancelsHeld: revoking or replacing the agent cancels the
+// payment it left held for review.
+func TestAgentChangeCancelsHeld(cur realm, t *testing.T) {
+	id := newVault(cur, t, 10, 30, 100, 10, 50)
+	payHistory(cur, t, id, 6, gnot)
+	hours(7)
+	testing.SetRealm(testing.NewUserRealm(agent))
+	v, n := Propose(cross(cur), id, bob, 8*gnot)
+	urequire.Equal(t, "REVIEW", v)
+	testing.SetRealm(testing.NewUserRealm(owner))
+	RevokeAgent(cross(cur), id)
+	_, _, _, _, held := Status(id)
+	uassert.False(t, held)
+	_, outcome, _, _, _, _, _ := ReceiptInfo(id, n)
+	uassert.Equal(t, "cancelled: the agent was revoked", outcome)
+	uassert.AbortsWithMessage(t, cur, "vault: nothing held for review", func() { Approve(cross(cur), id) })
+
+	SetAgent(cross(cur), id, agent, 86400)
+	testing.SetRealm(testing.NewUserRealm(agent))
+	v, n = Propose(cross(cur), id, bob, 8*gnot)
+	urequire.Equal(t, "REVIEW", v)
+	testing.SetRealm(testing.NewUserRealm(owner))
+	SetAgent(cross(cur), id, eve, 86400)
+	_, outcome, _, _, _, _, _ = ReceiptInfo(id, n)
+	uassert.Equal(t, "cancelled: the agent was replaced", outcome)
+}
+
+// TestDepositOwnerOnly: only the owner can add funds.
+func TestDepositOwnerOnly(cur realm, t *testing.T) {
+	id := newVault(cur, t, 4, 8, 50, 0, 50)
+	testing.SetRealm(testing.NewUserRealm(eve))
+	testing.SetOriginSend(ugnot(gnot))
+	uassert.AbortsWithMessage(t, cur, "vault: not the owner", func() { Deposit(cross(cur), id) })
+	testing.SetOriginSend(nil)
+	b, _, _, _, _ := Status(id)
+	uassert.Equal(t, 50*gnot, b)
+}

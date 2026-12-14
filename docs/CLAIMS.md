@@ -8,7 +8,7 @@ check it yourself.
 | Trained neural nets run inside gno.land realms, metered in gas | `gno/p/citadel/gm`, used by the registry, digits and vault realms | `gno test ./gno/...` |
 | The engine's results equal an independent Python reference | 1,300 wallet + 256 digit goldens exact; 1,000 random nets / 4,041 inputs, 0 mismatches | `python3 -I tools/gen_diff.py gno/p/citadel/gm/z_diff_gen_test.gno 1215 1000` then `gno test` in `gno/p/citadel/gm` |
 | Malformed models are rejected before allocation | `validate` in `gm.gno`, one test per rule (`TestParseRejects`) | `gno test -run TestParseRejects` |
-| The tests catch real bugs | mutation runs: engine 20/20, registry 14/14, digits 10/10, vault 25/25 mutants turn the suites red | `python3 -I tools/mutate.py <gm\|registry\|digits\|vault> <scratch dir>` |
+| The tests catch real bugs | mutation runs: engine 20/20, registry 14/14, digits 10/10, vault 28/28 mutants turn the suites red | `python3 -I tools/mutate.py <gm\|registry\|digits\|vault> <scratch dir>` |
 | Digit net eval: 13.9M gas; wallet net eval: 0.31M gas (eval-only) | `tools/gas_gm.py`, budgets enforced in CI | `python3 -I tools/gas_gm.py` |
 | The digit net reads MNIST digits at 96.2% | `models/digits/summary.json` (10,000 test images, exact integer evaluation) | `spike` training log; goldens in `models/digits/golden.json` |
 | The largest metered single-transaction classifier we found | 784-256-10 binary net, 13.9M gas per eval; a scan of 601 hackathon builds and gno.land `examples/` found no on-chain trained inference | `research` notes (scan of 14 Dec 2026) |

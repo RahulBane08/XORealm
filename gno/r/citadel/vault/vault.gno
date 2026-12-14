@@ -12,7 +12,7 @@
 //	BLOCK  -> refused; the agent gets a strike, and StrikeLimit strikes freeze the vault
 //
 // Each decision leaves a receipt: the 64 feature bits, the model scores, the
-// verdict, the model hash, and a counterfactual measured by re-running the
+// verdict, the registry ID of the pinned model, and a counterfactual measured by re-running the
 // model. Anyone can replay a receipt with a free vm/qeval query (Replay).
 //
 // The limits bound the loss if the agent key is lost; the model sorts the
@@ -223,11 +223,11 @@ func Create(cur realm, agent address, perTx, perDay, lifetime, newPerDay int64, 
 	return id
 }
 
-// Deposit adds the ugnot sent with this call to vault id. Anyone may
-// deposit, but only by a direct user call that sends exactly one coin,
-// ugnot, with a positive amount.
+// Deposit adds the ugnot sent with this call to vault id. Only the owner
+// deposits (so no one else can shift the balance the features read), by a
+// direct user call that sends exactly one coin, ugnot, with a positive amount.
 // Panics: "vault: deposit must be a direct user call", "vault: send ugnot only",
-// "vault: unknown vault", "vault: balance limit".
+// "vault: unknown vault", "vault: not the owner", "vault: balance limit".
 func Deposit(cur realm, id int) {
 	if !cur.Previous().IsUserCall() {
 		panic("vault: deposit must be a direct user call")
@@ -236,7 +236,7 @@ func Deposit(cur realm, id int) {
 	if len(sent) != 1 || sent[0].Denom != "ugnot" || sent[0].Amount <= 0 {
 		panic("vault: send ugnot only")
 	}
-	v := get(id)
+	v := ownerOf(id, cur.Previous().Address())
 	if v.balance+sent[0].Amount > MaxAmount {
 		panic("vault: balance limit")
 	}
@@ -245,7 +245,7 @@ func Deposit(cur realm, id int) {
 }
 
 // ConfirmRecipient adds to to the owner's confirmed list. Owner only.
-// Panics: "vault: not the owner", "vault: bad address", "vault: too many confirmed recipients".
+// Panics: "vault: unknown vault", "vault: not the owner", "vault: bad address", "vault: too many confirmed recipients".
 func ConfirmRecipient(cur realm, id int, to address) {
 	v := ownerOf(id, cur.Previous().Address())
 	if !to.IsValid() {
@@ -261,7 +261,7 @@ func ConfirmRecipient(cur realm, id int, to address) {
 }
 
 // RemoveRecipient drops to from the confirmed list. Owner only.
-// Panics: "vault: not the owner".
+// Panics: "vault: unknown vault", "vault: not the owner".
 func RemoveRecipient(cur realm, id int, to address) {
 	v := ownerOf(id, cur.Previous().Address())
 	out := v.confirmed[:0:0]
@@ -273,9 +273,11 @@ func RemoveRecipient(cur realm, id int, to address) {
 	v.confirmed = out
 }
 
-// SetAgent names a new agent with a fresh lease and clears strikes. Every
-// cap, including the lifetime total already paid, carries over. Owner only.
-// Panics: "vault: not the owner", "vault: bad agent", "vault: bad lease".
+// SetAgent names a new agent with a fresh lease and clears strikes. A payment
+// held for review is cancelled (it came from the previous agent). Every cap,
+// including the lifetime total already paid, carries over. Owner only.
+// Panics: "vault: unknown vault", "vault: not the owner", "vault: bad agent",
+// "vault: bad lease".
 func SetAgent(cur realm, id int, agent address, leaseSeconds int64) {
 	v := ownerOf(id, cur.Previous().Address())
 	if !agent.IsValid() || agent == v.owner {
@@ -285,12 +287,24 @@ func SetAgent(cur realm, id int, agent address, leaseSeconds int64) {
 		panic("vault: bad lease")
 	}
 	v.agent, v.leaseUntil, v.strikes = agent, now()+leaseSeconds, 0
+	v.dropHeld("cancelled: the agent was replaced")
 }
 
-// RevokeAgent removes the agent; no one can Propose until SetAgent. Owner only.
+// dropHeld cancels the held payment, if any, recording why on its receipt.
+func (v *vault) dropHeld(why string) {
+	if v.pending != nil {
+		v.receipts[(v.pending.receiptNo-1)%MaxReceipts].outcome = why
+		v.pending = nil
+	}
+}
+
+// RevokeAgent removes the agent and cancels any payment held for review; no
+// one can Propose until SetAgent. Owner only.
+// Panics: "vault: unknown vault", "vault: not the owner".
 func RevokeAgent(cur realm, id int) {
 	v := ownerOf(id, cur.Previous().Address())
 	v.agent = ""
+	v.dropHeld("cancelled: the agent was revoked")
 }
 
 // Freeze stops all agent payments and owner approvals. Owner only.
@@ -306,7 +320,8 @@ func Unfreeze(cur realm, id int) {
 }
 
 // Withdraw sends amount ugnot from the vault to the owner. Always available
-// to the owner, frozen or not. Panics: "vault: not the owner",
+// to the owner, frozen or not. Owner actions are direct calls (MsgCall):
+// the owner is the caller's address. Panics: "vault: unknown vault", "vault: not the owner",
 // "vault: bad amount", "vault: busy".
 func Withdraw(cur realm, id int, amount int64) {
 	notBusy()
@@ -485,7 +500,8 @@ func judge(model int, feat string) ([]int, int) {
 
 // counterfactual re-runs the model on a changed payment and describes the
 // result: the same amount to the first confirmed recipient when to is not
-// confirmed; otherwise half the amount to the same recipient.
+// confirmed; otherwise half the amount to the same recipient; an empty
+// string when neither applies (amount of 1 ugnot to a confirmed recipient).
 func (v *vault) counterfactual(model int, to address, amount int64, t int64) string {
 	if !contains(v.confirmed, to.String()) && len(v.confirmed) > 0 {
 		_, d := judge(model, v.featuresFor(v.confirmed[0], amount, t))
@@ -508,8 +524,9 @@ func (v *vault) addReceipt(r *receipt) int {
 // ---- agent ----
 
 // Propose asks vault id to pay amount ugnot to to. Only the vault's agent may
-// call it, while its lease runs. Hard limits are checked first (see
-// checkLimits; a broken limit reverts the call). The wallet model then
+// call it, while its lease runs. The caller, the lease, any held payment and
+// the address are checked, then every hard limit (see checkLimits; a broken
+// limit reverts the call); then the wallet model
 // triages the payment:
 //
 //	ALLOW  -> paid now
@@ -519,7 +536,8 @@ func (v *vault) addReceipt(r *receipt) int {
 // It returns the verdict ("ALLOW", "REVIEW" or "BLOCK") and the receipt number.
 // Panics: "vault: unknown vault", "vault: busy", "vault: not the agent",
 // "vault: lease expired", "vault: a payment is already held for review",
-// "vault: bad address", "vault: wallet model not registered", and the
+// "vault: bad address" (invalid, or the vault realm itself),
+// "vault: wallet model not registered", and the
 // checkLimits messages.
 func Propose(cur realm, id int, to address, amount int64) (string, int) {
 	notBusy()
