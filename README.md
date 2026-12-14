@@ -18,7 +18,7 @@ from [gnolang/gno#5661](https://github.com/gnolang/gno/issues/5661), with a mode
 
 ## Try it in three minutes
 
-Live links are added at deployment: testnet, then mainnet.
+**Live on Onyx testnet (onyx-1):** [digits](https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/digits) · [registry](https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/registry) · [vault](https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/vault) · [a vault receipt](https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/vault:vault/1/receipt/2). Mainnet links follow.
 
 1. **Draw a digit:** open `web/index.html` (or the hosted page), draw, press *Read it on-chain*.
    The page sends one free `vm/qeval` query and shows the realm's ten scores.

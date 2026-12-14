@@ -17,7 +17,7 @@ Mainnet deployment link: [https://gno.land/r/<addr>/xorealm/digits]
 Mainnet realm or package path: [gno.land/r/<addr>/xorealm/digits]
 ```
 Other paths: `gno.land/p/<addr>/xorealm/gm` (engine), `gno.land/r/<addr>/xorealm/registry`,
-`gno.land/r/<addr>/xorealm/vault`. Testnet: [onyx links]. Repo: [github link]. Video: [link].
+`gno.land/r/<addr>/xorealm/vault`. Testnet: https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/digits, https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/registry, https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/vault. Repo: [github link]. Video: [link].
 
 **What it is.** A small, exact neural-network engine for Gno. Models are binary neural networks:
 each neuron is XOR, bit count and threshold, all integers, so every validator computes the same

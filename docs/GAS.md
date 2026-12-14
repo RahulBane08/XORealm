@@ -50,4 +50,15 @@ mainnet figures are added after deployment.
 | vault `Approve` | 21.9M | |
 | digits `Classify`, vault `Preview`/`Replay`, registry `Eval` | free (`vm/qeval`) | none |
 
+Onyx testnet (onyx-1), 14 Dec 2026, same calls via `tools/scenario.py` (evidence: `build/evidence-onyx.json`):
+
+| Call | Full-tx gas on Onyx |
+|---|---|
+| addpkg gm / registry / digits / vault | 29.2M / 20.9M / 11.5M / 57.3M |
+| registry `Finish`, digit net | 626.1M (+141,944 B storage) |
+| registry `Finish`, wallet net | 24.2M (+10,220 B) |
+| digits `Record` | 29.8M |
+| vault `Propose` ALLOW / REVIEW | 27.9M / 26.4M |
+| vault `Approve` | 21.8M |
+
 Logs: `build/logs/scenario-local.log`, `build/logs/upload-local-*.log`, `build/evidence-local.json`.
