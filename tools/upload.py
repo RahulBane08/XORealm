@@ -7,6 +7,7 @@ and stop. Otherwise reuse the upload ID saved in build/uploads/<net>-<sha>.json
 (when the registry still has that upload) or call Begin; Append the bytes the
 registry has not received yet (UploadStatus says how many); then Finish.
 Every transaction is logged to build/logs/upload-<net>-<name>.log.
+UPLOAD_MAX_APPENDS=n stops after n Append transactions (to rehearse a resume).
 """
 import base64
 import json
@@ -52,16 +53,21 @@ def main(path, name, key="citadel-deployer", chunk=16384):
         else:
             got = ints(d)[0]
     if up is None:
-        r = chain.call(log, key, reg, "Begin", [name, len(b), sha], gas=5_000_000)
+        r = chain.call(log, key, reg, "Begin", [name, len(b), sha], gas=30_000_000)
         if not r["ok"]:
             sys.exit("Begin failed: %s" % r.get("error"))
         up = ints(r["data"])[0]
         json.dump({"upload": up, "name": name, "sha256": sha}, open(state, "w"))
         print("Begin: upload %d (gas %s, tx %s)" % (up, r.get("gas_used"), r.get("tx")))
 
+    budget = int(os.environ.get("UPLOAD_MAX_APPENDS", "0")) or None
     while got < len(b):
+        if budget is not None:
+            if budget == 0:
+                sys.exit("stopped after UPLOAD_MAX_APPENDS appends at byte %d (rerun to resume)" % got)
+            budget -= 1
         part = b[got:got + chunk]
-        gas = 5_000_000 + 2_000 * len(part)
+        gas = 30_000_000 + 2_000 * len(part)
         r = chain.call(log, key, reg, "Append", [up, base64.b64encode(part).decode()], gas=gas)
         if not r["ok"]:
             sys.exit("Append failed at byte %d: %s (rerun to resume)" % (got, r.get("error")))

@@ -49,9 +49,9 @@ def _short(a):
 
 def _parse(out):
     r = {"ok": out.strip().startswith("OK!") or "\nOK!" in out}
-    for k, pat in (("gas_used", r"GAS USED:\s+(\d+)"), ("gas_wanted", r"GAS WANTED:\s+(\d+)"),
-                   ("height", r"HEIGHT:\s+(\d+)"), ("tx", r"TX HASH:\s+(\S+)"),
-                   ("storage_delta", r"STORAGE DELTA:\s+(-?\d+)"), ("storage_fee", r"STORAGE FEE:\s+(\d+)")):
+    for k, pat in (("gas_used", r"GAS USED:[ \t]+(\d+)"), ("gas_wanted", r"GAS WANTED:[ \t]+(\d+)"),
+                   ("height", r"HEIGHT:[ \t]+(\d+)"), ("tx", r"TX HASH:[ \t]+(\S+)"),
+                   ("storage_delta", r"STORAGE DELTA:[ \t]+(-?\d+)"), ("storage_fee", r"STORAGE FEE:[ \t]+(\d+)")):
         m = re.search(pat, out)
         if m:
             r[k] = int(m.group(1)) if k not in ("tx",) else m.group(1)
@@ -59,7 +59,9 @@ def _parse(out):
     if m:
         r["data"] = m.group(1)
     if not r["ok"]:
-        r["error"] = out.strip().splitlines()[-1][:300] if out.strip() else "no output"
+        m = re.search(r"^Data: (.*)$", out, re.M)
+        logm = re.search(r"log:(.*?)(?: during operation|$)", out, re.M)
+        r["error"] = " | ".join(x.group(1).strip()[:300] for x in (m, logm) if x) or out.strip()[-300:] or "no output"
     return r
 
 
