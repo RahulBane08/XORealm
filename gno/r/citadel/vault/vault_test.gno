@@ -4,6 +4,7 @@ import (
 	"chain"
 	"chain/banker"
 	"encoding/hex"
+	"strings"
 	"testing"
 
 	"gno.land/p/nt/testutils/v0"
@@ -298,4 +299,26 @@ func TestDecide(t *testing.T) {
 	for i, c := range cases {
 		uassert.Equal(t, c.want, decide(c.s, c.f), "case "+itoa(i))
 	}
+}
+
+func TestRender(cur realm, t *testing.T) {
+	id := newVault(cur, t, 10, 30, 100, 10, 50)
+	payHistory(cur, t, id, 6, gnot)
+	hours(7)
+	testing.SetRealm(testing.NewUserRealm(agent))
+	v, n := Propose(cross(cur), id, bob, 8*gnot)
+	urequire.Equal(t, "REVIEW", v)
+	page := Render("vault/" + itoa(id))
+	for _, want := range []string{"# Vault " + itoa(id), "Payment held for your review", "$help&func=Approve&id=" + itoa(id),
+		"Paid in total (lifetime cap)", "data:image/svg+xml;base64,", alice.String(), "](:vault/" + itoa(id) + "/receipt/" + itoa(n) + ")"} {
+		uassert.True(t, strings.Contains(page, want), "dashboard missing "+want)
+	}
+	rc := Render("vault/" + itoa(id) + "/receipt/" + itoa(n))
+	for _, want := range []string{"REVIEW", ".Replay(" + itoa(id) + ", " + itoa(n) + ")", "/registry.Eval(", "What would change the verdict",
+		"Features that were on", WalletModelSha256} {
+		uassert.True(t, strings.Contains(rc, want), "receipt missing "+want)
+	}
+	uassert.True(t, strings.Contains(Render(""), "](:vault/"+itoa(id)+")"))
+	uassert.True(t, strings.Contains(Render("vault/0"+itoa(id)), "Vault not found"))
+	uassert.True(t, strings.Contains(Render("vault/"+itoa(id)+"/receipt/99"), "Receipt not found"))
 }
