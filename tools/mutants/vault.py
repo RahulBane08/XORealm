@@ -1,11 +1,12 @@
-"""Mutants for gno/r/xorealm/vault: (name, file, old, new, occurrence or None).
+"""Mutants for gno/r/xorealm/apps/vault: (name, file, old, new, occurrence or None).
 
 Each guard is stated as an English sentence in its name; the mutant makes
 the code disagree with that sentence."""
 
-PKG = "gno/r/xorealm/vault"
+PKG = "gno/r/xorealm/apps/vault"
 
 MUTANTS = [
+    ("the decision is a counted hub Use", "vault.gno", "scores, _ := hub.Use(cross(cur), model, toHex(feat), 0)", "scores, _ := hub.EvalBytes(model, feat)", None),
     ("frozen first", "vault.gno", "\tif v.frozen {\n\t\tpanic(\"vault: frozen\")", "\tif false && v.frozen {\n\t\tpanic(\"vault: frozen\")", None),
     ("guard reason enforced", "vault.gno", "if r := v.Check(to.String(), amount, v.balance, t); r != \"\" {", "if r := v.Check(to.String(), amount, v.balance, t); false && r != \"\" {", None),
     ("only the agent may propose", "vault.gno", "if caller != v.agent {", "if caller == \"\" {", None),

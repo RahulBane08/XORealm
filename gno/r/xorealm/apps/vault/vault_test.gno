@@ -12,7 +12,7 @@ import (
 	"gno.land/p/nt/uassert/v0"
 	"gno.land/p/nt/urequire/v0"
 
-	"gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/registry"
+	"gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/hub"
 )
 
 var (
@@ -30,15 +30,15 @@ func ugnot(n int64) chain.Coins { return chain.NewCoins(chain.NewCoin("ugnot", n
 func bal(a address) int64 { return banker.NewReadonlyBanker().GetCoin(a, "ugnot") }
 
 func registerModel(cur realm, t *testing.T) {
-	if registry.ByHash(WalletModelSha256) != 0 {
+	if hub.ByHash(WalletModelSha256) != 0 {
 		return
 	}
 	b, err := hex.DecodeString(walletHex)
 	urequire.NoError(t, err)
 	testing.SetRealm(testing.NewUserRealm(testutils.TestAddress("uploader")))
-	up := registry.Begin(cross(cur), "wallet-v2", len(b), WalletModelSha256)
-	registry.Append(cross(cur), up, b)
-	registry.Finish(cross(cur), up)
+	up := hub.Begin(cross(cur), "wallet-v2", len(b), WalletModelSha256)
+	hub.Append(cross(cur), up, b)
+	hub.Finish(cross(cur), up)
 }
 
 // newVault registers the model, creates a vault (caps in GNOT), deposits
@@ -73,7 +73,7 @@ func payHistory(cur realm, t *testing.T, id, n int, amt int64) {
 
 func itoa(i int) string { return registryJoin(i) }
 
-func registryJoin(i int) string { return registry.JoinInts([]int{i}) }
+func registryJoin(i int) string { return hub.JoinInts([]int{i}) }
 
 func TestAllowPaysExactly(cur realm, t *testing.T) {
 	id := newVault(cur, t, 10, 30, 100, 2, 50)
@@ -315,7 +315,7 @@ func TestRender(cur realm, t *testing.T) {
 		uassert.True(t, strings.Contains(page, want), "dashboard missing "+want)
 	}
 	rc := Render("vault/" + itoa(id) + "/receipt/" + itoa(n))
-	for _, want := range []string{"REVIEW", ".Replay(" + itoa(id) + ", " + itoa(n) + ")", "/registry.Eval(", "What would change the verdict",
+	for _, want := range []string{"REVIEW", ".Replay(" + itoa(id) + ", " + itoa(n) + ")", "/hub.Eval(", "What would change the verdict",
 		"Features that were on", WalletModelSha256} {
 		uassert.True(t, strings.Contains(rc, want), "receipt missing "+want)
 	}
@@ -463,4 +463,18 @@ func TestTwoBlocksFreeze(cur realm, t *testing.T) {
 	uassert.Equal(t, "refused; vault frozen", outcome)
 	uassert.True(t, strings.HasPrefix(Replay(id, n), "verdict=BLOCK "))
 	uassert.AbortsWithMessage(t, cur, "vault: frozen", func() { Propose(cross(cur), id, alice, 1) })
+}
+
+// Each proposal is one counted Use of the wallet model on the hub (the
+// counterfactual and replays use the free reads), and a refused-by-limit
+// proposal reverts, so it counts nothing.
+func TestProposalCountsOneHubUse(cur realm, t *testing.T) {
+	id := newVault(cur, t, 2, 10, 100, 2, 20)
+	m := hub.ByHash(WalletModelSha256)
+	n := hub.Uses(m)
+	testing.SetRealm(testing.NewUserRealm(agent))
+	Propose(cross(cur), id, alice, gnot)
+	uassert.Equal(t, n+1, hub.Uses(m))
+	uassert.AbortsWithMessage(t, cur, "vault: over the per-payment cap", func() { Propose(cross(cur), id, alice, 3*gnot) })
+	uassert.Equal(t, n+1, hub.Uses(m))
 }

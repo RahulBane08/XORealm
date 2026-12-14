@@ -1,4 +1,4 @@
-"""Python mirror of r/xorealm/vault, and a generator for the Gno parity test.
+"""Python mirror of r/xorealm/apps/vault, and a generator for the Gno parity test.
 
 It generates random but plausible vault histories (regular payments, bursts,
 new and lookalike recipients, large amounts, odd hours, owner approvals and

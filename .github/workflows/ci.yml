@@ -46,7 +46,7 @@ jobs:
       - name: Vault simulation (Gno == Python, cap invariants)
         run: |
           python3 -m pip install --quiet numpy
-          python3 -I tools/vault_sim.py gno/r/xorealm/vault/z_sim_gen_test.gno 1215 60 45
+          python3 -I tools/vault_sim.py gno/r/xorealm/apps/vault/z_sim_gen_test.gno 1215 60 45
 
       - name: gno test
         run: |

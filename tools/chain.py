@@ -33,9 +33,13 @@ def net():
 
 
 def realm(name):
-    """Package path of a XORealm realm (or 'gm' for the engine package)."""
-    kind = "p" if name == "gm" else "r"
-    return "gno.land/%s/%s/xorealm/%s" % (kind, DEPLOYER, name)
+    """Package path of a XORealm realm (or 'gm'/'guard' for the p/ packages).
+
+    'vault' is the vault on guard + hub at xorealm/apps/vault (15 Dec); the
+    first vault stays live at xorealm/vault as 'vault-v1'."""
+    kind = "p" if name in ("gm", "guard") else "r"
+    sub = {"vault": "apps/vault", "vault-v1": "vault"}.get(name, name)
+    return "gno.land/%s/%s/xorealm/%s" % (kind, DEPLOYER, sub)
 
 
 def _passphrase():

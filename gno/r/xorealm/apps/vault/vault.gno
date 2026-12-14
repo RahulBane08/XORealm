@@ -5,14 +5,14 @@
 // cap, an absolute lifetime cap, a daily cap on payments to recipients the
 // owner has not confirmed, a daily recipient count, and an agent lease that
 // expires. Every proposal inside those limits is then triaged by an on-chain
-// neural net (the wallet model in the XORealm registry, pinned by SHA-256):
+// neural net (the wallet model on the XORealm Model Hub, pinned by SHA-256):
 //
 //	ALLOW  -> paid at once
 //	REVIEW -> held until the owner approves or cancels it (or it expires)
 //	BLOCK  -> refused; the agent gets a strike, and StrikeLimit strikes freeze the vault
 //
 // Each decision leaves a receipt: the 64 feature bits, the model scores, the
-// verdict, the registry ID of the pinned model, and a counterfactual measured by re-running the
+// verdict, the hub ID of the pinned model, and a counterfactual measured by re-running the
 // model. Anyone can replay a receipt with a free vm/qeval query (Replay).
 //
 // The limits bound the loss if the agent key is lost; the model sorts the
@@ -33,7 +33,7 @@ import (
 	"gno.land/p/nt/seqid/v0"
 
 	"gno.land/p/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/guard"
-	"gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/registry"
+	"gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/hub"
 )
 
 // WalletModelSha256 pins the wallet net (64-64-3) the vault runs.
@@ -379,7 +379,7 @@ func (v *vault) featuresFor(to string, amount int64, t int64) string {
 // ---- model + policy ----
 
 func walletModel() int {
-	id := registry.ByHash(WalletModelSha256)
+	id := hub.ByHash(WalletModelSha256)
 	if id == 0 {
 		panic("vault: wallet model not registered")
 	}
@@ -389,10 +389,10 @@ func walletModel() int {
 // decide applies the guard policy (guard.Decide) to scores [ALLOW, REVIEW, BLOCK].
 func decide(scores []int, feat string) int { return guard.Decide(scores, feat) }
 
-// modelFn is the call-local guard.Model for registry model id.
+// modelFn is the call-local guard.Model for hub model id.
 func modelFn(id int) guard.Model {
 	return func(f string) []int {
-		s, _ := registry.EvalBytes(id, f)
+		s, _ := hub.EvalBytes(id, f)
 		return s
 	}
 }
@@ -455,7 +455,8 @@ func Propose(cur realm, id int, to address, amount int64) (string, int) {
 	v.checkLimits(to, amount, t)
 	model := walletModel()
 	feat := v.featuresFor(to.String(), amount, t)
-	scores, d := judge(model, feat)
+	scores, _ := hub.Use(cross(cur), model, toHex(feat), 0) // counted on the hub; the wallet model is free
+	d := decide(scores, feat)
 	r := &receipt{time: t, height: 0, to: to, amount: amount, feat: feat, scores: scores, verdict: d,
 		modelID: model, confirmed: v.IsConfirmed(to.String())}
 	r.height = heightNow()
