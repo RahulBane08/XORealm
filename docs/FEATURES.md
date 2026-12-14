@@ -4,9 +4,9 @@ The vault computes these bits from its own state only: the retained paid history
 payments), the balance, the block time, the owner-confirmed recipients, the 168-hour payment
 ring, the owner's weekly reference and the time of the owner's last action. No oracles.
 
-Canonical spec: `tools/wallet/features.py`. Gno port: `gno/r/xorealm/vault/features.gno`.
+Canonical spec: `tools/wallet/features.py`. Gno port: `gno/p/xorealm/guard/features.gno` (moved from the vault on 15 Dec, unchanged).
 Parity: `tools/vault_sim.py` (Gno == Python on 2,565 proposals made through the realm).
-Plain-word names shown on receipts: `gno/r/xorealm/vault/names.gno`.
+Plain-word names shown on receipts: `gno/r/xorealm/apps/vault/names.gno`.
 
 A = amount, B = balance, N = retained payments, M = largest past amount, c = past payments
 to this recipient, times in seconds.

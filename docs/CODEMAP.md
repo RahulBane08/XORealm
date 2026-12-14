@@ -30,7 +30,26 @@ Graph tools do not parse `.gno`, so this file maps the Gno code by hand.
 ## tools/
 - `gm1ref.py`: Python reference (same rules and messages as the Gno package).
 - `gen_diff.py`: random differential nets → Gno test.
-- `mutate.py <spec> <scratch>`: mutation test runner; specs in `tools/mutants/` (`gm`, `registry`, `digits`).
+- `mutate.py <spec> <scratch>`: mutation test runner; specs in `tools/mutants/` (`gm`, `hub`, `guard`, `vault`, `tictactoe`, `digits2`, `registry`, `digits`).
 - `gas_gm.py`: eval-only gas budgets.
 - `check_words.py`: wording check.
 - `gen/`: generators for Gno source and test data.
+
+## gno/p/xorealm/guard — limits, features, policy (no realm state)
+- `guard.gno`: `Limits`, `State` (owned and stored by the realm; a realm embeds `*State`), `Check` (returns a reason, never panics), `Record`, `Window`, `WeekTotals`, `Features`, `Decide`, `Judge`, `Counterfactual`, `Replay`; `Model` is an injected func.
+- `features.gno`: the 64 wallet feature bits (moved from the vault).
+- Tests: `guard_test.gno` (every limit at its boundary, ring and history, policy table, counterfactual, replay).
+
+## gno/r/xorealm/hub — the Model Hub
+- `hub.gno`: the registry's upload and read API (copied, same tests) + Render (`""`, `tag/{tag}`, `model/{id}` with the call snippet).
+- `market.gno`: `SetListing`/`Listing`/`Successor`/`ByTag`, `AddTest`/`Test`/`Tests`/`SelfTest`, `SetFee`/`Fee`, `Deposit`/`Withdraw`/`Credit`, `Use`/`Uses`.
+- Tests: `hub_test.gno` (copied registry tests), `market_test.gno`.
+
+## gno/r/xorealm/apps — example apps on the Hub
+- `vault/`: the agent vault on `*guard.State`; the decision is a counted `hub.Use` (`useModel`), receipts, Render.
+- `tictactoe/`: `NewGame`, `Move` (X, then the AI via the Hub), `Board`, `Replay`/`check`, Render with an SVG board.
+- `digits/`: the digit reader on the 784-512-10 net; `Record` is a counted `hub.Use`.
+- Each app falls back to the free read when its model has a fee, so a fee can never stall it.
+
+## tools/ (15 Dec additions)
+- `publish.py`: upload + listing + test cases per model (idempotent). `tictactoe/train.py`, `tictactoe/gen_gno.py`: the game model and its Gno goldens.

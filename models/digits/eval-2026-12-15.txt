@@ -1,0 +1,5 @@
+(c) = first 12 digit_vectors canvases (= t10k[0:12]); 14 synthetic shapes unlabelled
+model                               (a) MNIST   (b) aug  (c) vec/12  bytes  sha256
+baseline 256 (models/digits)           0.9620    0.8598      1.0000  27495  f4e70d0022fcb807bd7f4cfe4a0773cd9a63cce21757e83404822fa384208281
+digits-aug-784-256-10                  0.9648    0.9254      0.9167  27495  ca2e169f53f79d34003571fdf8866a83741abde5354bf9ace9d6b8dc132fc0d3
+digits-aug-784-512-10                  0.9745    0.9367      1.0000  54951  fbeddcd17db1148eefb3afd835145710e0243e0757f38d985ebd2f2a34cf00f3

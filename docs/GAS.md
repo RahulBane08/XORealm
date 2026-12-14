@@ -62,3 +62,17 @@ Onyx testnet (onyx-1), 14 Dec 2026, same calls via `tools/scenario.py` (evidence
 | vault `Approve` | 21.8M |
 
 Logs: `build/logs/scenario-local.log`, `build/logs/upload-local-*.log`, `build/evidence-local.json`.
+
+Onyx testnet, 15 Dec 2026: the Hub and the apps (`tools/deploy.py`, `tools/scenario.py`; evidence: `docs/evidence-onyx-hub.json`):
+
+| Call | Full-tx gas on Onyx |
+|---|---|
+| addpkg guard / hub / apps/vault / apps/tictactoe / apps/digits | 21.2M / 37.7M / 45.7M / 16.1M / 11.9M |
+| hub `Finish`, wallet / tic-tac-toe / digit-512 net | 23.2M (+8,344 B) / 217.4M (+58,754 B) / 1,247.2M (+280,226 B) |
+| hub `AddTest`, wallet / tic-tac-toe / digit-512 | 7.9M - 8.8M / 14.4M - 14.9M / 44.3M - 44.8M |
+| apps/digits `Record` (512 net, counted hub `Use`) | 49.6M |
+| apps/vault `Propose` ALLOW / REVIEW | 32.3M / 31.3M |
+| apps/vault `Approve` | 22.4M |
+| apps/tictactoe `NewGame` / `Move` (X + the AI's reply) | 7.1M / 19.5M - 20.7M |
+
+Realm-level deltas from `gno test` probes: one tic-tac-toe `Move` 6,065,105 gas (`TestGasMove` - `TestGasMoveBase`); one digits `Record` with the 512 net 32,757,347 gas (`TestGasRecord` - `TestGasRecordBase`).

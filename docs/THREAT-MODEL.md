@@ -60,3 +60,16 @@ in the gno.land VM or banker, and front-end phishing of the owner.
 it left held for review. Only the owner can deposit, so no one else can shift the balance the
 features read. Owner actions also update the "owner inactive"
 features, so an absent owner makes the model more careful.
+
+## The Model Hub (15 Dec)
+
+- **Pinning.** Apps pin a model by SHA-256 (`ByHash`), never by ID; the Hub refuses a second
+  upload of the same hash, and `Finish` re-hashes the received bytes.
+- **Who controls a listing.** The uploader of a hash owns its listing, test cases and fee. Anyone
+  can upload a public model's bytes before its author does. The apps therefore never depend on a
+  fee being zero: with a fee set they use the free read (`EvalHexScores`), which counts no use.
+- **Fees.** A user call must send exactly the fee in ugnot; a realm pays from credit deposited for
+  it (a plain transfer to the Hub earns no credit). Overpaying, underpaying, other denominations and
+  missing credit are each rejected with a named message, and the whole transaction reverts.
+- **Bounded work.** Listings are size-capped and checked before work; `SelfTest` runs a bounded
+  batch; `ByTag` pages are at most 50 with offset at most 1,000; Render never evaluates a model.
