@@ -1,6 +1,6 @@
-"""Deploy the Citadel packages in dependency order and wait until each is live.
+"""Deploy the XORealm packages in dependency order and wait until each is live.
 
-usage: CITADEL_NET=local|onyx|mainnet python3 -I tools/deploy.py [--dry-run]
+usage: XOREALM_NET=local|onyx|mainnet python3 -I tools/deploy.py [--dry-run]
 
 For each package (gm, registry, digits, vault):
   1. stage a copy holding only gnomod.toml and the non-test .gno files
@@ -23,8 +23,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import chain  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-ORDER = [("gm", "gno/p/citadel/gm"), ("registry", "gno/r/citadel/registry"),
-         ("digits", "gno/r/citadel/digits"), ("vault", "gno/r/citadel/vault")]
+ORDER = [("gm", "gno/p/xorealm/gm"), ("registry", "gno/r/xorealm/registry"),
+         ("digits", "gno/r/xorealm/digits"), ("vault", "gno/r/xorealm/vault")]
 
 
 def stage(src, dst):
@@ -48,11 +48,11 @@ def status(pkg):
 
 
 def main(dry):
-    net = os.environ.get("CITADEL_NET", "local")
+    net = os.environ.get("XOREALM_NET", "local")
     os.makedirs(os.path.join(ROOT, "build", "logs"), exist_ok=True)
     log = open(os.path.join(ROOT, "build", "logs", "deploy-%s.log" % net), "a")
     out = []
-    tmp = tempfile.mkdtemp(prefix="citadel-deploy-")
+    tmp = tempfile.mkdtemp(prefix="xorealm-deploy-")
     try:
         for name, rel in ORDER:
             pkg = chain.realm(name)

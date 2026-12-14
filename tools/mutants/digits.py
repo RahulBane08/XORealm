@@ -1,6 +1,6 @@
-"""Mutants for gno/r/citadel/digits: (name, file, old, new, occurrence or None)."""
+"""Mutants for gno/r/xorealm/digits: (name, file, old, new, occurrence or None)."""
 
-PKG = "gno/r/citadel/digits"
+PKG = "gno/r/xorealm/digits"
 
 MUTANTS = [
     ("no input length check", "digits.gno", "if len(inputHex) != inputHexLen {", "if false && len(inputHex) != inputHexLen {", None),

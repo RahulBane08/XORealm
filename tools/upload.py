@@ -1,6 +1,6 @@
-"""Upload a GM1 model to the Citadel registry in chunks; resumes if interrupted.
+"""Upload a GM1 model to the XORealm registry in chunks; resumes if interrupted.
 
-usage: CITADEL_NET=local|onyx|mainnet python3 -I tools/upload.py <model.gm1> <name> [key] [chunk_bytes]
+usage: XOREALM_NET=local|onyx|mainnet python3 -I tools/upload.py <model.gm1> <name> [key] [chunk_bytes]
 
 Steps: if the registry already holds a model with this SHA-256, print its ID
 and stop. Otherwise reuse the upload ID saved in build/uploads/<net>-<sha>.json
@@ -30,7 +30,7 @@ def main(path, name, key="citadel-deployer", chunk=16384):
     b = open(path, "rb").read()
     gm1ref.parse(b)  # refuse to upload a model the registry would reject
     sha = gm1ref.sha256_hex(b)
-    net = os.environ.get("CITADEL_NET", "local")
+    net = os.environ.get("XOREALM_NET", "local")
     reg = chain.realm("registry")
     os.makedirs(os.path.join(ROOT, "build", "logs"), exist_ok=True)
     os.makedirs(os.path.join(ROOT, "build", "uploads"), exist_ok=True)

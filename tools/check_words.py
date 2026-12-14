@@ -12,11 +12,11 @@ import sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 
-# Other projects' names: Citadel uses its own terms ("bit layer", "model", "engine").
+# Other projects' names: XORealm uses its own terms ("bit layer", "model", "engine").
 NAMES = ["TapeOut", "tape-out", "circuit", "circuits", "chip", "netlist", "onchAIn", "ByteChat",
          "Outguard", "Hobwit", "Realm Tap", "Phala", "Nandloom", "Sequoia", "Latent", "X Layer",
          "BNB", "Hedera"]
-# Claims Citadel does not make.
+# Claims XORealm does not make.
 CLAIMS = ["AI stops attackers", "5.4% loss", "private inference", "trustless",
           "detects drainers", "TODO", "FIXME", "XXX", "hacky", "unfortunately", "just a toy"]
 # Banned in prose only (README, docs, web page text): code comments use

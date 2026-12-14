@@ -16,7 +16,7 @@ graphify-out/
 *.npz
 *.npy
 data/
-gno/p/citadel/gm/z_diff_gen_test.gno
+gno/p/xorealm/gm/z_diff_gen_test.gno
 # wallet model tooling caches/runs
 tools/wallet/out/
-gno/r/citadel/vault/z_sim_gen_test.gno
+gno/r/xorealm/vault/z_sim_gen_test.gno

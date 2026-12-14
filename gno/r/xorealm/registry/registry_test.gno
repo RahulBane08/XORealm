@@ -10,7 +10,7 @@ import (
 	"gno.land/p/nt/uassert/v0"
 	"gno.land/p/nt/urequire/v0"
 
-	"gno.land/p/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/citadel/gm"
+	"gno.land/p/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/gm"
 )
 
 var (

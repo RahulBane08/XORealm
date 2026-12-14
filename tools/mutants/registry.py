@@ -1,6 +1,6 @@
-"""Mutants for gno/r/citadel/registry: (name, file, old, new, occurrence or None)."""
+"""Mutants for gno/r/xorealm/registry: (name, file, old, new, occurrence or None)."""
 
-PKG = "gno/r/citadel/registry"
+PKG = "gno/r/xorealm/registry"
 
 MUTANTS = [
     ("no uploader check", "registry.gno", "if u.uploader != caller {", "if false && u.uploader != caller {", None),

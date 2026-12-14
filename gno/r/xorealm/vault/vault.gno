@@ -5,7 +5,7 @@
 // cap, an absolute lifetime cap, a daily cap on payments to recipients the
 // owner has not confirmed, a daily recipient count, and an agent lease that
 // expires. Every proposal inside those limits is then triaged by an on-chain
-// neural net (the wallet model in the Citadel registry, pinned by SHA-256):
+// neural net (the wallet model in the XORealm registry, pinned by SHA-256):
 //
 //	ALLOW  -> paid at once
 //	REVIEW -> held until the owner approves or cancels it (or it expires)
@@ -31,7 +31,7 @@ import (
 	"gno.land/p/nt/avl/v0"
 	"gno.land/p/nt/seqid/v0"
 
-	"gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/citadel/registry"
+	"gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/registry"
 )
 
 // WalletModelSha256 pins the wallet net (64-64-3) the vault runs.

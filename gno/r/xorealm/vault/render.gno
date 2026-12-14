@@ -8,7 +8,7 @@ import (
 	"gno.land/p/nt/mux/v0"
 	"gno.land/p/nt/svg/v0"
 
-	"gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/citadel/registry"
+	"gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/registry"
 )
 
 // ---- reads (non-crossing; free with vm/qeval) ----
@@ -98,7 +98,7 @@ func canonical(s string) (int, bool) {
 
 func renderHome(res *mux.ResponseWriter, req *mux.Request) {
 	var b strings.Builder
-	b.WriteString("# Citadel vault\n\n")
+	b.WriteString("# XORealm vault\n\n")
 	b.WriteString("Agent payments with hard limits and an on-chain AI reviewer. The owner sets per-payment, daily and lifetime caps, confirms recipients and leases an agent. Inside those limits, a neural net (the registry's wallet model, pinned by SHA-256 `" + WalletModelSha256[:16] + "…`) sorts each proposal: **ALLOW** pays, **REVIEW** waits for the owner, **BLOCK** refuses. Every decision has a receipt you can replay for free.\n\n")
 	b.WriteString(strconv.Itoa(vaults.Size()) + " vault(s). Latest:\n\n| Vault | Owner | Balance (ugnot) | Paid | Status |\n|---|---|---|---|---|\n")
 	vaults.ReverseIterateByOffset(0, 20, func(k string, x any) bool {

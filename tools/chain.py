@@ -2,8 +2,8 @@
 
 Networks: local (gnodev), onyx (onyx-1 testnet), mainnet (gnoland-1).
 Environment:
-  CITADEL_NET      network name (default local)
-  CITADEL_PASSFILE file holding the keyring passphrase (piped to gnokey on stdin,
+  XOREALM_NET      network name (default local)
+  XOREALM_PASSFILE file holding the keyring passphrase (piped to gnokey on stdin,
                    never printed); default ../citadel-secrets/keyring-passphrase.txt
   GNOKEY           gnokey binary (default ~/.gno/bin/gnokey)
 Every call appends its command (long args shortened), output and parsed
@@ -29,17 +29,17 @@ DEPLOYER = "g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j"
 
 
 def net():
-    return NETS[os.environ.get("CITADEL_NET", "local")]
+    return NETS[os.environ.get("XOREALM_NET", "local")]
 
 
 def realm(name):
-    """Package path of a Citadel realm (or 'gm' for the engine package)."""
+    """Package path of a XORealm realm (or 'gm' for the engine package)."""
     kind = "p" if name == "gm" else "r"
-    return "gno.land/%s/%s/citadel/%s" % (kind, DEPLOYER, name)
+    return "gno.land/%s/%s/xorealm/%s" % (kind, DEPLOYER, name)
 
 
 def _passphrase():
-    path = os.environ.get("CITADEL_PASSFILE",
+    path = os.environ.get("XOREALM_PASSFILE",
                           os.path.join(HERE, "..", "..", "citadel-secrets", "keyring-passphrase.txt"))
     return open(path).read().strip()
 

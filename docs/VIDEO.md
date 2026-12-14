@@ -5,7 +5,7 @@ Record on mainnet if it is live, otherwise on Onyx testnet. Keep the browser at 
 
 | Time | Shot | Caption |
 |---|---|---|
-| 0:00-0:12 | README top on GitHub | "Citadel runs trained neural networks inside gno.land realms. Every prediction is computed by the chain and replayable for free." |
+| 0:00-0:12 | README top on GitHub | "XORealm runs trained neural networks inside gno.land realms. Every prediction is computed by the chain and replayable for free." |
 | 0:12-0:40 | web page: draw a 7, press *Read it on-chain*; scores appear | "Draw a digit. A 784-256-10 binary net reads it inside the realm: 13.9M gas of real computation, answered by a free query." |
 | 0:40-0:55 | click *Copy command*, paste in a terminal, run it; same scores | "Anyone can replay the exact query and get the same answer." |
 | 0:55-1:10 | gnoweb registry page: model list, then the digit model page (hash, shape, replay line) | "Models live in a registry, pinned by SHA-256. Any realm can call them." |

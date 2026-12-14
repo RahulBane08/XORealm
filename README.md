@@ -1,15 +1,15 @@
-# Citadel: verifiable on-chain AI for gno.land
+# XORealm: verifiable on-chain AI for gno.land
 
-Citadel runs trained neural networks **inside gno.land realms**. Every prediction is computed by
+XORealm runs trained neural networks **inside gno.land realms**. Every prediction is computed by
 the chain, metered in gas, and replayable by anyone with a free read-only query.
 
-- **The engine** (`gno.land/p/<addr>/citadel/gm`) evaluates binary neural networks: each neuron
+- **The engine** (`gno.land/p/<addr>/xorealm/gm`) evaluates binary neural networks: each neuron
   is XOR + bit count + threshold, all integers, so every node gets the identical answer.
-- **The registry** (`r/.../citadel/registry`) stores models on-chain, pinned by SHA-256. Anyone
+- **The registry** (`r/.../xorealm/registry`) stores models on-chain, pinned by SHA-256. Anyone
   uploads a model, gets an ID, and any realm can call it.
-- **Demo 1, digits** (`r/.../citadel/digits`): draw a digit on a web page; a 784-256-10 net in
+- **Demo 1, digits** (`r/.../xorealm/digits`): draw a digit on a web page; a 784-256-10 net in
   the realm reads it (13.9M gas per prediction, 96.2% on MNIST).
-- **Demo 2, the vault** (`r/.../citadel/vault`): an agent can spend from a vault only inside
+- **Demo 2, the vault** (`r/.../xorealm/vault`): an agent can spend from a vault only inside
   limits the owner sets. Inside those limits, an on-chain wallet net sorts each payment into
   ALLOW (paid), REVIEW (held for the owner) or BLOCK (refused), with a receipt that explains why.
 
@@ -25,9 +25,9 @@ Live links are added at deployment: testnet, then mainnet.
 2. **Replay any result yourself:**
    ```
    gnokey query vm/qeval -remote https://rpc.onyx.testnets.gno.land:443 \
-     -data 'gno.land/r/<addr>/citadel/digits.Classify("<196 hex chars>")'
+     -data 'gno.land/r/<addr>/xorealm/digits.Classify("<196 hex chars>")'
    ```
-3. **Read a vault receipt:** open `/r/<addr>/citadel/vault:vault/<id>/receipt/<n>` on gnoweb. It
+3. **Read a vault receipt:** open `/r/<addr>/xorealm/vault:vault/<id>/receipt/<n>` on gnoweb. It
    shows the verdict, the model scores, the features that were on, what would change the verdict
    (measured by re-running the model), and the two replay queries.
 
@@ -73,10 +73,10 @@ Every claim maps to evidence you can re-run: [docs/CLAIMS.md](docs/CLAIMS.md). H
 ## Repository
 
 ```
-gno/p/citadel/gm/        engine: Parse, Eval, Hash (no state)
-gno/r/citadel/registry/  hash-pinned models, chunked upload, free Eval
-gno/r/citadel/digits/    Classify (free), Record (receipt), Render (SVG of the input)
-gno/r/citadel/vault/     limits, triage, receipts, dashboard
+gno/p/xorealm/gm/        engine: Parse, Eval, Hash (no state)
+gno/r/xorealm/registry/  hash-pinned models, chunked upload, free Eval
+gno/r/xorealm/digits/    Classify (free), Record (receipt), Render (SVG of the input)
+gno/r/xorealm/vault/     limits, triage, receipts, dashboard
 tools/                   Python reference, generators, mutation runner, uploader, scenario
 web/                     the draw-a-digit page
 docs/                    CLAIMS, GAS, THREAT-MODEL, FEATURES, CODEMAP

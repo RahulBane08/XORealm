@@ -1,5 +1,5 @@
 // Package digits reads handwritten digits on-chain with a binary neural net
-// (784-256-10) stored in the Citadel registry and pinned by its SHA-256.
+// (784-256-10) stored in the XORealm registry and pinned by its SHA-256.
 //
 // Classify is free: call it with a vm/qeval query, no wallet needed.
 // Record runs the same evaluation in a transaction and keeps a receipt (the
@@ -21,7 +21,7 @@ import (
 	"gno.land/p/nt/mux/v0"
 	"gno.land/p/nt/svg/v0"
 
-	"gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/citadel/registry"
+	"gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/registry"
 )
 
 // ModelSha256 pins the digit net: Classify and Record run only the registry
@@ -127,8 +127,8 @@ func Render(path string) string { return router.Render(path) }
 
 func renderHome(res *mux.ResponseWriter, req *mux.Request) {
 	var b strings.Builder
-	b.WriteString("# Citadel digits\n\n")
-	b.WriteString("A neural net reads handwritten digits inside this realm. The model (784-256-10 bit layers, 27,495 bytes) lives in the Citadel registry, pinned by SHA-256 `" + ModelSha256 + "`.\n\n")
+	b.WriteString("# XORealm digits\n\n")
+	b.WriteString("A neural net reads handwritten digits inside this realm. The model (784-256-10 bit layers, 27,495 bytes) lives in the XORealm registry, pinned by SHA-256 `" + ModelSha256 + "`.\n\n")
 	b.WriteString("- **Free read:** `vm/qeval` → `" + selfPath + ".Classify(\"<196 hex chars>\")`\n")
 	b.WriteString("- **On-chain receipt:** call `Record(<hex>)`; each receipt can be replayed with the same qeval.\n\n")
 	b.WriteString("## Latest receipts\n\n")

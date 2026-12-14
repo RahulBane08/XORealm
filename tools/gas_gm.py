@@ -1,4 +1,4 @@
-"""Measure p/citadel/gm eval gas with gno test and assert the budgets.
+"""Measure p/xorealm/gm eval gas with gno test and assert the budgets.
 
 eval gas = (GAS of TestGas<X>Eval<N> - GAS of TestGas<X>Base) / N, where the
 base test does the same parse and input decode without calling Eval.
@@ -11,7 +11,7 @@ import re
 import subprocess
 import sys
 
-PKG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "gno", "p", "citadel", "gm")
+PKG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "gno", "p", "xorealm", "gm")
 GNO = os.environ.get("GNO", os.path.expanduser("~/.gno/bin/gno"))
 BUDGETS = [("Wallet", 100, 350_000, "64-64-3"), ("Digits", 10, 15_000_000, "784-256-10")]
 

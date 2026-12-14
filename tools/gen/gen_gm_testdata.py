@@ -1,4 +1,4 @@
-"""Write Gno test data for p/citadel/gm from a GM1 model and its golden file.
+"""Write Gno test data for p/xorealm/gm from a GM1 model and its golden file.
 
 usage: python3 -I tools/gen/gen_gm_testdata.py <name> <model.gm1> <golden.json> <out_test.gno> [package]
 

@@ -1,9 +1,9 @@
-"""Mutants for gno/r/citadel/vault: (name, file, old, new, occurrence or None).
+"""Mutants for gno/r/xorealm/vault: (name, file, old, new, occurrence or None).
 
 Each guard is stated as an English sentence in its name; the mutant makes
 the code disagree with that sentence."""
 
-PKG = "gno/r/citadel/vault"
+PKG = "gno/r/xorealm/vault"
 
 MUTANTS = [
     ("only the agent may propose", "vault.gno", "if caller != v.agent {", "if caller == \"\" {", None),

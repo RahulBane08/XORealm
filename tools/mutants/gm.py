@@ -1,6 +1,6 @@
-"""Mutants for gno/p/citadel/gm: (name, file, old, new, occurrence or None)."""
+"""Mutants for gno/p/xorealm/gm: (name, file, old, new, occurrence or None)."""
 
-PKG = "gno/p/citadel/gm"
+PKG = "gno/p/xorealm/gm"
 
 MUTANTS = [
     ("count64 drops top plane", "count64.gno", "\treturn ", None, None),

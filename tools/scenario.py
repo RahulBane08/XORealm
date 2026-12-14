@@ -1,6 +1,6 @@
-"""Live scenario: the Citadel story on a real chain, every step a real transaction or query.
+"""Live scenario: the XORealm story on a real chain, every step a real transaction or query.
 
-usage: CITADEL_NET=local|onyx|mainnet python3 -I tools/scenario.py
+usage: XOREALM_NET=local|onyx|mainnet python3 -I tools/scenario.py
 
 Steps (keys from the local keyring: citadel-deployer, citadel-owner, citadel-agent;
 recipients: the rec1 and rec2 test addresses):
@@ -38,7 +38,7 @@ REC2 = "g1gd89vdm08jxhwx2t0y7qfldpl2chmnm25prmpf"
 AGENT = "g1rgwcflnzgqa7x5kgdnhvrxhld7z6xldu7w73dp"
 GNOT = 1_000_000
 
-ev = {"net": os.environ.get("CITADEL_NET", "local"), "steps": []}
+ev = {"net": os.environ.get("XOREALM_NET", "local"), "steps": []}
 log = None
 
 

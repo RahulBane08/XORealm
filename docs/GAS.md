@@ -10,7 +10,7 @@ Every number here comes from a recorded command. Labels matter:
 
 Toolchain: gno built from tag `chain/onyx` (5cdbc25), the code line onyx-1 runs.
 
-## Engine (`p/citadel/gm`), eval-only, `gno test`
+## Engine (`p/xorealm/gm`), eval-only, `gno test`
 
 | Model | Shape | GM1 bytes | Eval-only gas | Budget (CI) |
 |---|---|---|---|---|

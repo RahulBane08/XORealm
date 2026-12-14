@@ -3,21 +3,21 @@
 Fill the bracketed links at deployment. Mainnet lines go at the very top of Details.
 
 ## Name
-Citadel
+XORealm
 
 ## Short description (2 sentences)
-Citadel runs trained neural networks inside gno.land realms: every prediction is computed by the
+XORealm runs trained neural networks inside gno.land realms: every prediction is computed by the
 chain and replayable by anyone for free. Draw a digit and the chain reads it, or give an AI agent a
 wallet whose payments are bounded by hard limits and triaged by an on-chain model.
 
 ## Details
 
 ```
-Mainnet deployment link: [https://gno.land/r/<addr>/citadel/digits]
-Mainnet realm or package path: [gno.land/r/<addr>/citadel/digits]
+Mainnet deployment link: [https://gno.land/r/<addr>/xorealm/digits]
+Mainnet realm or package path: [gno.land/r/<addr>/xorealm/digits]
 ```
-Other paths: `gno.land/p/<addr>/citadel/gm` (engine), `gno.land/r/<addr>/citadel/registry`,
-`gno.land/r/<addr>/citadel/vault`. Testnet: [onyx links]. Repo: [github link]. Video: [link].
+Other paths: `gno.land/p/<addr>/xorealm/gm` (engine), `gno.land/r/<addr>/xorealm/registry`,
+`gno.land/r/<addr>/xorealm/vault`. Testnet: [onyx links]. Repo: [github link]. Video: [link].
 
 **What it is.** A small, exact neural-network engine for Gno. Models are binary neural networks:
 each neuron is XOR, bit count and threshold, all integers, so every validator computes the same

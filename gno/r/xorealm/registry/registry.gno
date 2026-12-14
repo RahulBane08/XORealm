@@ -25,7 +25,7 @@ import (
 	"gno.land/p/nt/mux/v0"
 	"gno.land/p/nt/seqid/v0"
 
-	"gno.land/p/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/citadel/gm"
+	"gno.land/p/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/gm"
 )
 
 // Limits.
@@ -367,7 +367,7 @@ func Render(path string) string { return router.Render(path) }
 
 func renderHome(res *mux.ResponseWriter, req *mux.Request) {
 	var b strings.Builder
-	b.WriteString("# Citadel model registry\n\n")
+	b.WriteString("# XORealm model registry\n\n")
 	b.WriteString("Hash-pinned GM1 models. Every model here runs on-chain for any realm, and every result can be replayed with a free `vm/qeval` query.\n\n")
 	b.WriteString("| ID | Name | Shape | Bytes | SHA-256 | Uploader | Height |\n|---|---|---|---|---|---|---|\n")
 	// newest first, at most renderLimit rows: the page cost stays bounded

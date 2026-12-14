@@ -1,4 +1,4 @@
-"""Random differential test for p/citadel/gm.
+"""Random differential test for p/xorealm/gm.
 
 Builds random valid GM1 bit-layer nets, evaluates each on several inputs with
 two independent Python oracles (the inline integer reference below and

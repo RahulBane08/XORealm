@@ -1,7 +1,7 @@
 """GM1 reference: encoder, validating parser and evaluator in plain Python ints.
 
 This is the Python side of every "Gno == Python" check. It follows the same
-rules as gno/p/citadel/gm (see gm.gno): the same structural checks with the
+rules as gno/p/xorealm/gm (see gm.gno): the same structural checks with the
 same messages, the same integer arithmetic, and the same tie rule (the first
 index holding the highest score wins).
 
