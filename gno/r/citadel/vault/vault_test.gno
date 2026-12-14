@@ -1,0 +1,301 @@
+package vault
+
+import (
+	"chain"
+	"chain/banker"
+	"encoding/hex"
+	"testing"
+
+	"gno.land/p/nt/testutils/v0"
+	"gno.land/p/nt/uassert/v0"
+	"gno.land/p/nt/urequire/v0"
+
+	"gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/citadel/registry"
+)
+
+var (
+	owner = testutils.TestAddress("owner")
+	agent = testutils.TestAddress("agent")
+	alice = testutils.TestAddress("alice") // confirmed recipient
+	bob   = testutils.TestAddress("bob")   // unconfirmed recipient
+	eve   = testutils.TestAddress("eve")
+)
+
+const gnot = int64(1000000)
+
+func ugnot(n int64) chain.Coins { return chain.NewCoins(chain.NewCoin("ugnot", n)) }
+
+func bal(a address) int64 { return banker.NewReadonlyBanker().GetCoin(a, "ugnot") }
+
+func registerModel(cur realm, t *testing.T) {
+	if registry.ByHash(WalletModelSha256) != 0 {
+		return
+	}
+	b, err := hex.DecodeString(walletHex)
+	urequire.NoError(t, err)
+	testing.SetRealm(testing.NewUserRealm(testutils.TestAddress("uploader")))
+	up := registry.Begin(cross(cur), "wallet-v2", len(b), WalletModelSha256)
+	registry.Append(cross(cur), up, b)
+	registry.Finish(cross(cur), up)
+}
+
+// newVault registers the model, creates a vault (caps in GNOT), deposits
+// dep GNOT and confirms alice. It returns the vault ID.
+func newVault(cur realm, t *testing.T, perTx, perDay, lifetime, newPerDay, dep int64) int {
+	registerModel(cur, t)
+	testing.SetRealm(testing.NewUserRealm(owner))
+	id := Create(cross(cur), agent, perTx*gnot, perDay*gnot, lifetime*gnot, newPerDay*gnot, 5, 30*86400, 0)
+	testing.SetOriginSend(ugnot(dep * gnot))
+	testing.IssueCoins(chain.PackageAddress(selfPath), ugnot(dep*gnot))
+	Deposit(cross(cur), id)
+	testing.SetOriginSend(nil)
+	ConfirmRecipient(cross(cur), id, alice)
+	return id
+}
+
+func hours(h int64) { testing.SkipHeights(h * 720) } // 5 s per block
+
+// testing.SetRealm only lasts for the function that calls it, so every test
+// sets the caller inline.
+
+// payHistory makes n ALLOWed payments of amt ugnot to alice, one per day at
+// the same hour, so the vault has an ordinary history.
+func payHistory(cur realm, t *testing.T, id, n int, amt int64) {
+	for i := 0; i < n; i++ {
+		testing.SetRealm(testing.NewUserRealm(agent))
+		v, _ := Propose(cross(cur), id, alice, amt)
+		urequire.Equal(t, "ALLOW", v, "history payment "+itoa(i))
+		hours(24)
+	}
+}
+
+func itoa(i int) string { return registryJoin(i) }
+
+func registryJoin(i int) string { return registry.JoinInts([]int{i}) }
+
+func TestAllowPaysExactly(cur realm, t *testing.T) {
+	id := newVault(cur, t, 10, 30, 100, 2, 50)
+	before := bal(alice)
+	payHistory(cur, t, id, 6, gnot)
+	testing.SetRealm(testing.NewUserRealm(agent))
+	v, n := Propose(cross(cur), id, alice, gnot)
+	uassert.Equal(t, "ALLOW", v)
+	uassert.Equal(t, before+7*gnot, bal(alice))
+	b, paid, _, _, _ := Status(id)
+	uassert.Equal(t, 43*gnot, b)
+	uassert.Equal(t, 7*gnot, paid)
+	verdict, outcome, amount, _, _, _, _ := ReceiptInfo(id, n)
+	uassert.Equal(t, "ALLOW", verdict)
+	uassert.Equal(t, "paid", outcome)
+	uassert.Equal(t, gnot, amount)
+	uassert.Equal(t, "verdict=ALLOW scores=", Replay(id, n)[:21])
+}
+
+func TestReviewHoldsThenApprove(cur realm, t *testing.T) {
+	id := newVault(cur, t, 10, 30, 100, 10, 50)
+	payHistory(cur, t, id, 6, gnot)
+	hours(7) // an unusual hour
+	testing.SetRealm(testing.NewUserRealm(agent))
+	before := bal(bob)
+	v, n := Propose(cross(cur), id, bob, 8*gnot) // large, new recipient, odd hour
+	uassert.Equal(t, "REVIEW", v)
+	uassert.Equal(t, before, bal(bob))
+	b, _, _, _, held := Status(id)
+	uassert.Equal(t, 44*gnot, b)
+	uassert.True(t, held)
+	_, _, _, _, _, _, cf := ReceiptInfo(id, n)
+	uassert.True(t, len(cf) > 0, "counterfactual")
+	// a second proposal waits for the held one
+	uassert.AbortsWithMessage(t, cur, "vault: a payment is already held for review", func() { Propose(cross(cur), id, alice, gnot) })
+	// only the owner approves
+	uassert.AbortsWithMessage(t, cur, "vault: not the owner", func() { Approve(cross(cur), id) })
+	testing.SetRealm(testing.NewUserRealm(owner))
+	Approve(cross(cur), id)
+	uassert.Equal(t, before+8*gnot, bal(bob))
+	_, outcome, _, _, _, _, _ := ReceiptInfo(id, n)
+	uassert.Equal(t, "approved by the owner and paid", outcome)
+}
+
+func TestReviewCancelAndExpiry(cur realm, t *testing.T) {
+	id := newVault(cur, t, 10, 30, 100, 10, 50)
+	payHistory(cur, t, id, 6, gnot)
+	hours(7)
+	testing.SetRealm(testing.NewUserRealm(agent))
+	v, n := Propose(cross(cur), id, bob, 8*gnot)
+	urequire.Equal(t, "REVIEW", v)
+	testing.SetRealm(testing.NewUserRealm(owner))
+	Cancel(cross(cur), id)
+	_, outcome, _, _, _, _, _ := ReceiptInfo(id, n)
+	uassert.Equal(t, "cancelled by the owner", outcome)
+	uassert.AbortsWithMessage(t, cur, "vault: nothing held for review", func() { Approve(cross(cur), id) })
+
+	testing.SetRealm(testing.NewUserRealm(agent))
+	v, n = Propose(cross(cur), id, bob, 8*gnot)
+	urequire.Equal(t, "REVIEW", v)
+	hours(25) // past ReviewTTL
+	testing.SetRealm(testing.NewUserRealm(owner))
+	uassert.AbortsWithMessage(t, cur, "vault: held payment expired", func() { Approve(cross(cur), id) })
+	testing.SetRealm(testing.NewUserRealm(agent))
+	Propose(cross(cur), id, alice, gnot) // clears the expired hold
+	_, outcome, _, _, _, _, _ = ReceiptInfo(id, n)
+	uassert.Equal(t, "expired without owner approval", outcome)
+}
+
+func TestApproveRechecksCaps(cur realm, t *testing.T) {
+	id := newVault(cur, t, 10, 12, 100, 10, 50)
+	payHistory(cur, t, id, 6, gnot)
+	hours(7)
+	testing.SetRealm(testing.NewUserRealm(agent))
+	v, _ := Propose(cross(cur), id, bob, 8*gnot)
+	urequire.Equal(t, "REVIEW", v)
+	// the owner pulls funds below the held amount; Approve must refuse
+	testing.SetRealm(testing.NewUserRealm(owner))
+	Withdraw(cross(cur), id, 40*gnot)
+	uassert.AbortsWithMessage(t, cur, "vault: insufficient balance", func() { Approve(cross(cur), id) })
+}
+
+func TestHardLimits(cur realm, t *testing.T) {
+	id := newVault(cur, t, 5, 8, 12, 1, 50)
+	testing.SetRealm(testing.NewUserRealm(agent))
+	uassert.AbortsWithMessage(t, cur, "vault: over the per-payment cap", func() { Propose(cross(cur), id, alice, 6*gnot) })
+	uassert.AbortsWithMessage(t, cur, "vault: amount must be positive", func() { Propose(cross(cur), id, alice, 0) })
+	uassert.AbortsWithMessage(t, cur, "vault: over the 24h cap for unconfirmed recipients", func() { Propose(cross(cur), id, bob, 2*gnot) })
+	uassert.AbortsWithMessage(t, cur, "vault: bad address", func() { Propose(cross(cur), id, address(""), gnot) })
+	testing.SetRealm(testing.NewUserRealm(eve))
+	uassert.AbortsWithMessage(t, cur, "vault: not the agent", func() { Propose(cross(cur), id, alice, gnot) })
+	testing.SetRealm(testing.NewUserRealm(owner))
+	uassert.AbortsWithMessage(t, cur, "vault: not the agent", func() { Propose(cross(cur), id, alice, gnot) })
+}
+
+func TestLifetimeCapSurvivesAgentRotation(cur realm, t *testing.T) {
+	id := newVault(cur, t, 4, 4, 9, 0, 50)
+	for i := 0; i < 2; i++ {
+		testing.SetRealm(testing.NewUserRealm(agent))
+		Propose(cross(cur), id, alice, 4*gnot)
+		hours(25)
+	}
+	_, paid, _, _, _ := Status(id)
+	urequire.Equal(t, 8*gnot, paid, "both payments ALLOWed or approved")
+	testing.SetRealm(testing.NewUserRealm(owner))
+	SetAgent(cross(cur), id, eve, 86400)
+	testing.SetRealm(testing.NewUserRealm(eve))
+	uassert.AbortsWithMessage(t, cur, "vault: over the lifetime cap", func() { Propose(cross(cur), id, alice, 2*gnot) })
+	testing.SetRealm(testing.NewUserRealm(agent))
+	uassert.AbortsWithMessage(t, cur, "vault: not the agent", func() { Propose(cross(cur), id, alice, gnot) })
+}
+
+func TestLeaseAndRevoke(cur realm, t *testing.T) {
+	id := newVault(cur, t, 4, 8, 50, 0, 50)
+	testing.SetRealm(testing.NewUserRealm(owner))
+	SetAgent(cross(cur), id, agent, MinLease)
+	hours(2)
+	testing.SetRealm(testing.NewUserRealm(agent))
+	uassert.AbortsWithMessage(t, cur, "vault: lease expired", func() { Propose(cross(cur), id, alice, gnot) })
+	testing.SetRealm(testing.NewUserRealm(owner))
+	SetAgent(cross(cur), id, agent, 86400)
+	RevokeAgent(cross(cur), id)
+	testing.SetRealm(testing.NewUserRealm(agent))
+	uassert.AbortsWithMessage(t, cur, "vault: not the agent", func() { Propose(cross(cur), id, alice, gnot) })
+}
+
+func TestFreezeAndWithdraw(cur realm, t *testing.T) {
+	id := newVault(cur, t, 4, 8, 50, 0, 50)
+	testing.SetRealm(testing.NewUserRealm(owner))
+	Freeze(cross(cur), id)
+	testing.SetRealm(testing.NewUserRealm(agent))
+	uassert.AbortsWithMessage(t, cur, "vault: frozen", func() { Propose(cross(cur), id, alice, gnot) })
+	testing.SetRealm(testing.NewUserRealm(owner))
+	before := bal(owner)
+	Withdraw(cross(cur), id, 10*gnot) // always available
+	uassert.Equal(t, before+10*gnot, bal(owner))
+	uassert.AbortsWithMessage(t, cur, "vault: bad amount", func() { Withdraw(cross(cur), id, 41*gnot) })
+	testing.SetRealm(testing.NewUserRealm(eve))
+	uassert.AbortsWithMessage(t, cur, "vault: not the owner", func() { Withdraw(cross(cur), id, gnot) })
+	testing.SetRealm(testing.NewUserRealm(owner))
+	Unfreeze(cross(cur), id)
+	_, _, _, frozen, _ := Status(id)
+	uassert.False(t, frozen)
+}
+
+func TestDepositGuard(cur realm, t *testing.T) {
+	id := newVault(cur, t, 4, 8, 50, 0, 50)
+	testing.SetRealm(testing.NewCodeRealm("gno.land/r/demo/relay"))
+	testing.SetOriginSend(ugnot(gnot))
+	uassert.AbortsWithMessage(t, cur, "vault: deposit must be a direct user call", func() { Deposit(cross(cur), id) })
+	testing.SetRealm(testing.NewUserRealm(owner))
+	testing.SetOriginSend(chain.NewCoins(chain.NewCoin("uother", 5)))
+	uassert.AbortsWithMessage(t, cur, "vault: send ugnot only", func() { Deposit(cross(cur), id) })
+	testing.SetOriginSend(nil)
+	uassert.AbortsWithMessage(t, cur, "vault: send ugnot only", func() { Deposit(cross(cur), id) })
+	testing.SetRealm(testing.NewCodeRealm("gno.land/r/demo/relay"))
+	uassert.AbortsWithMessage(t, cur, "vault: create must be a direct user call", func() {
+		Create(cross(cur), agent, gnot, gnot, gnot, 0, 1, 86400, 0)
+	})
+}
+
+func TestBusyLatch(cur realm, t *testing.T) {
+	id := newVault(cur, t, 4, 8, 50, 0, 50)
+	busy = true
+	testing.SetRealm(testing.NewUserRealm(agent))
+	uassert.AbortsWithMessage(t, cur, "vault: busy", func() { Propose(cross(cur), id, alice, gnot) })
+	testing.SetRealm(testing.NewUserRealm(owner))
+	uassert.AbortsWithMessage(t, cur, "vault: busy", func() { Withdraw(cross(cur), id, gnot) })
+	uassert.AbortsWithMessage(t, cur, "vault: busy", func() { Approve(cross(cur), id) })
+	busy = false
+}
+
+func TestCreateValidation(cur realm, t *testing.T) {
+	testing.SetRealm(testing.NewUserRealm(owner))
+	uassert.AbortsWithMessage(t, cur, "vault: bad agent", func() { Create(cross(cur), owner, 1, 1, 1, 0, 1, 86400, 0) })
+	uassert.AbortsWithMessage(t, cur, "vault: caps must satisfy 0 < perTx <= perDay <= lifetime <= MaxAmount", func() { Create(cross(cur), agent, 2, 1, 5, 0, 1, 86400, 0) })
+	uassert.AbortsWithMessage(t, cur, "vault: newPerDay must be between 0 and perDay", func() { Create(cross(cur), agent, 1, 2, 5, 3, 1, 86400, 0) })
+	uassert.AbortsWithMessage(t, cur, "vault: recipientsPerDay must be between 1 and MaxPaymentsPer24h", func() { Create(cross(cur), agent, 1, 2, 5, 0, 0, 86400, 0) })
+	uassert.AbortsWithMessage(t, cur, "vault: bad lease", func() { Create(cross(cur), agent, 1, 2, 5, 0, 1, 60, 0) })
+}
+
+// TestCapBoundaries: a payment exactly at a cap passes the limits; one ugnot
+// more is refused.
+func TestCapBoundaries(cur realm, t *testing.T) {
+	id := newVault(cur, t, 5, 8, 50, 0, 50)
+	testing.SetRealm(testing.NewUserRealm(agent))
+	uassert.AbortsWithMessage(t, cur, "vault: over the per-payment cap", func() { Propose(cross(cur), id, alice, 5*gnot+1) })
+	v, _ := Propose(cross(cur), id, alice, 5*gnot) // exactly perTx
+	if v == "REVIEW" {
+		testing.SetRealm(testing.NewUserRealm(owner))
+		Approve(cross(cur), id)
+		testing.SetRealm(testing.NewUserRealm(agent))
+	}
+	urequire.True(t, v != "BLOCK", v)
+	// 5 paid in this hour. 3 more is exactly perDay; 3 GNOT + 1 is over.
+	uassert.AbortsWithMessage(t, cur, "vault: over the 24h cap", func() { Propose(cross(cur), id, alice, 3*gnot+1) })
+	// the window is counted by the hour: 24 hours later the payment still
+	// counts (4 more would make 9 > 8); 25 hours later it has left.
+	hours(24)
+	uassert.AbortsWithMessage(t, cur, "vault: over the 24h cap", func() { Propose(cross(cur), id, alice, 4*gnot) })
+	hours(1)
+	v, _ = Propose(cross(cur), id, alice, 4*gnot)
+	urequire.True(t, v != "", "limits passed")
+}
+
+// TestDecide pins the policy on hand-made scores [ALLOW, REVIEW, BLOCK].
+func TestDecide(t *testing.T) {
+	plain := "\x00\x00\x00\x00\x00\x00\x00\x00"
+	near := "\x00\x00\x00\x00\x00\x00\x00\x01" // bit 56
+	cases := []struct {
+		s    []int
+		f    string
+		want int
+	}{
+		{[]int{5, 5, 5}, plain, Block},  // three-way tie: risk first
+		{[]int{1, 5, 5}, plain, Block},  // REVIEW/BLOCK tie: BLOCK
+		{[]int{5, 5, 1}, plain, Review}, // ALLOW/REVIEW tie: REVIEW
+		{[]int{6, 5, 1}, plain, Review}, // lead 1 < AllowMargin 2
+		{[]int{7, 5, 1}, plain, Allow},  // lead 2 == AllowMargin
+		{[]int{7, 5, 1}, near, Review},  // lookalike recipient
+		{[]int{9, 1, 7}, plain, Allow},  // lead over the larger of the two
+		{[]int{8, 1, 7}, plain, Review},
+	}
+	for i, c := range cases {
+		uassert.Equal(t, c.want, decide(c.s, c.f), "case "+itoa(i))
+	}
+}
