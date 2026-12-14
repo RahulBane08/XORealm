@@ -31,7 +31,23 @@ The fast layout stores each model as one `[]uint64`, which keeps eval gas low;
 each stored word carries per-element encoding, so storage is several times the
 GM1 size. Log: `build/logs/p2-storage.log`. Live figures follow from the deploy.
 
-## Live chain
+## Live chain: full transactions
 
-Filled in from `tools/scenario.py` runs (P7): full tx and cold-call figures
-for onyx-1, then gnoland-1.
+Measured with `tools/scenario.py` and `tools/upload.py` on a local gnodev node built from the
+same `chain/onyx` code (gas reported by the node for the whole MsgCall; 14 Dec 2026). Onyx and
+mainnet figures are added after deployment.
+
+| Call | Full-tx gas | Storage growth |
+|---|---|---|
+| registry `Begin` (cold) | 7.2M - 7.7M | |
+| registry `Append` (16 KB chunk) | 6.2M | |
+| registry `Finish`, wallet net (689 B) | 24.2M | +10,220 B |
+| registry `Finish`, digit net (27,495 B) | 625.8M | +141,944 B |
+| digits `Record` (eval + receipt) | 29.8M | |
+| vault `Create` | 12.2M - 12.7M | |
+| vault `Deposit` | 6.4M - 6.7M | |
+| vault `Propose` (features, 2 model runs incl. the counterfactual, payment) | 26.3M - 27.6M | |
+| vault `Approve` | 21.9M | |
+| digits `Classify`, vault `Preview`/`Replay`, registry `Eval` | free (`vm/qeval`) | none |
+
+Logs: `build/logs/scenario-local.log`, `build/logs/upload-local-*.log`, `build/evidence-local.json`.
