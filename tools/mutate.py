@@ -17,7 +17,7 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-GNO = os.environ.get("GNO", os.path.expanduser("~/.gno/bin/gno"))
+GNO = os.environ.get("GNO", os.path.expanduser("~/.gno/bin-v1.8.1/gno"))
 
 # (name, file, old, new, occurrence index or None for "must be unique")
 

@@ -12,7 +12,7 @@ import subprocess
 import sys
 
 PKG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "gno", "p", "xorealm", "gm")
-GNO = os.environ.get("GNO", os.path.expanduser("~/.gno/bin/gno"))
+GNO = os.environ.get("GNO", os.path.expanduser("~/.gno/bin-v1.8.1/gno"))
 BUDGETS = [("Wallet", 100, 350_000, "64-64-3"), ("Digits", 10, 15_000_000, "784-256-10")]
 
 out = subprocess.run([GNO, "test", "-v", "-run", "TestGas", "."], cwd=PKG,

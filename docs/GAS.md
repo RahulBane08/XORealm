@@ -8,7 +8,7 @@ Every number here comes from a recorded command. Labels matter:
 - **cold call**: the earliest transaction that touches a stored model also pays
   the object-load cost of reading it.
 
-Toolchain: gno built from tag `chain/onyx` (5cdbc25), the code line onyx-1 runs.
+Toolchain: gno v1.8.1 (8107b12); every gno test figure here was identical on the earlier `chain/onyx` build (5cdbc25).
 
 ## Engine (`p/xorealm/gm`), eval-only, `gno test`
 

@@ -5,7 +5,7 @@ Environment:
   XOREALM_NET      network name (default local)
   XOREALM_PASSFILE file holding the keyring passphrase (piped to gnokey on stdin,
                    never printed); default ../citadel-secrets/keyring-passphrase.txt
-  GNOKEY           gnokey binary (default ~/.gno/bin/gnokey)
+  GNOKEY           gnokey binary (default ~/.gno/bin-v1.8.1/gnokey; the chains need v1.7.1+)
 Every call appends its command (long args shortened), output and parsed
 result to the log file the caller passes.
 """
@@ -24,7 +24,7 @@ NETS = {
     "onyx": ("onyx-1", "https://rpc.onyx.testnets.gno.land:443"),
     "mainnet": ("gnoland-1", "https://rpc.gno.land:443"),
 }
-GNOKEY = os.environ.get("GNOKEY", os.path.expanduser("~/.gno/bin/gnokey"))
+GNOKEY = os.environ.get("GNOKEY", os.path.expanduser("~/.gno/bin-v1.8.1/gnokey"))
 DEPLOYER = "g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j"
 
 
