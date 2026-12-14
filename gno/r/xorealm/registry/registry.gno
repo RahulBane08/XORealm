@@ -69,8 +69,13 @@ var (
 	perOwner avl.Tree // uploader address -> finished model count (int)
 )
 
-// key returns the tree key for an ID: fixed width, so keys sort by ID.
+// key returns the tree key for an ID: fixed width, so keys sort by ID. IDs
+// that can never be issued (below 1 or above 10 digits) map to "", which is
+// never stored, so lookups report them as unknown.
 func key(id int) string {
+	if id < 1 || id > 9999999999 {
+		return ""
+	}
 	s := strconv.Itoa(id)
 	return strings.Repeat("0", 10-len(s)) + s
 }

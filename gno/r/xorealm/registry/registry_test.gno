@@ -208,3 +208,25 @@ func TestRenderHomeBounded(cur realm, t *testing.T) {
 	models.ReverseIterateByOffset(0, 1, func(k string, v any) bool { newest, _ = strconv.Atoi(k); return true })
 	uassert.True(t, strings.Contains(home, "](:model/"+itoa(newest)+")"))
 }
+
+// TestBadIDs: IDs that were never issued (zero, negative, very large) report
+// "unknown upload" / "unknown model".
+func TestBadIDs(cur realm, t *testing.T) {
+	testing.SetRealm(testing.NewUserRealm(alice))
+	for _, id := range []int{0, -1, -1000000000, 9999999999} {
+		uassert.AbortsWithMessage(t, cur, "registry: unknown upload", func() { Cancel(cross(cur), id) })
+		uassert.PanicsWithMessage(t, cur, "registry: unknown upload", func() { UploadStatus(id) })
+		uassert.PanicsWithMessage(t, cur, "registry: unknown model", func() { Info(id) })
+		uassert.False(t, Exists(id))
+	}
+}
+
+// TestCancelFreesQuota: a cancelled upload no longer counts toward MaxOpenUploads.
+func TestCancelFreesQuota(cur realm, t *testing.T) {
+	testing.SetRealm(testing.NewUserRealm(testutils.TestAddress("erin")))
+	a := Begin(cross(cur), "q1", 100, strings.Repeat("a1", 32))
+	Begin(cross(cur), "q2", 100, strings.Repeat("a2", 32))
+	uassert.AbortsWithMessage(t, cur, "registry: too many open uploads", func() { Begin(cross(cur), "q3", 100, strings.Repeat("a3", 32)) })
+	Cancel(cross(cur), a)
+	Begin(cross(cur), "q3", 100, strings.Repeat("a3", 32)) // the freed slot is usable
+}
