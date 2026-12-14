@@ -8,7 +8,7 @@ differential test for gm (z_diff_gen_test.gno, from tools/gen_diff.py) must
 already be present in that package directory.
 
 usage: python3 -I tools/mutate.py <spec: gm|registry|...> <scratch_dir>
-env:   GNO (default ~/.gno/bin/gno), GNOROOT
+env:   GNO (default ~/.gno/bin-v1.8.1/gno), GNOROOT
 exit:  0 when every mutant is RED and the baseline is GREEN, else 1
 """
 import os

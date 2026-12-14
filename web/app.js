@@ -153,3 +153,35 @@ $("clear").addEventListener("click", () => {
 $("copy").addEventListener("click", () => navigator.clipboard.writeText($("replay").textContent));
 $("net").addEventListener("change", () => currentHex && preview());
 drawBits("00".repeat(98));
+
+// ---- collect mode (?collect=1): build a labelled test set of real drawings ----
+// Each labelled drawing is kept in this browser (localStorage) as its encoded
+// 196-hex input; "Download" saves them as JSON for tools/digits evaluation.
+if (params.get("collect")) {
+  const KEY = "xorealm-collected";
+  const saved = () => JSON.parse(localStorage.getItem(KEY) || "[]");
+  const count = () => ($("ncollected").textContent = saved().length);
+  $("collect").hidden = false;
+  for (let d = 0; d <= 9; d++) {
+    const b = document.createElement("button");
+    b.textContent = d;
+    b.addEventListener("click", () => {
+      if (!inked) return setStatus("Draw a digit first.", true);
+      const list = saved();
+      list.push({ label: d, hex: encode(grayscale()), t: Date.now() });
+      localStorage.setItem(KEY, JSON.stringify(list));
+      count();
+      $("clear").click();
+      setStatus(`Saved as ${d}. ${list.length} drawings so far.`);
+    });
+    $("labels").appendChild(b);
+  }
+  $("export").addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify({ drawings: saved() })], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "xorealm-drawings.json";
+    a.click();
+  });
+  count();
+}
