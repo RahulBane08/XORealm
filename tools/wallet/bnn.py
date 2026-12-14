@@ -62,9 +62,9 @@ def soft_targets(teacher_logits, T):
 
 def train(Xtr, ytr, hidden=(64,), seed=0, epochs=60, bs=256, lr=0.01, cosine=False, s_out=0.15,
           learn_scale=False, teacher_logits=None, T=1.0, alpha=1.0, opt="adam", bop_tau=1e-6, bop_gamma=1e-3,
-          ft_epochs=40, log=None):
+          ft_epochs=40, log=None, n_cls=3):
     rng = np.random.default_rng(seed)
-    n_in, n_cls = Xtr.shape[1], 3
+    n_in = Xtr.shape[1]
     dims = [n_in] + list(hidden)
     Ws = [rng.normal(0, 0.1, (dims[i], dims[i + 1])) for i in range(len(hidden))]
     betas = [np.zeros(h) for h in hidden]
@@ -159,7 +159,7 @@ def finetune_out(H, y, Wo, to, log_s, learn_scale, Q, T, alpha, epochs, bs, seed
     params = [Wo, to] + ([log_s] if learn_scale else [])
     adam = Adam(params, 0.005)
     Hs = 2.0 * H - 1
-    Y = np.eye(3)[y]
+    Y = np.eye(Wo.shape[1])[y]
     for _ in range(epochs):
         idx = rng.permutation(len(Hs))
         for b in range(0, len(idx), bs):

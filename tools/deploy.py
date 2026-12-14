@@ -2,7 +2,7 @@
 
 usage: XOREALM_NET=local|onyx|mainnet python3 -I tools/deploy.py [--dry-run]
 
-For each package (gm, guard, registry, hub, digits, apps/vault):
+For each package (gm, guard, registry, hub, digits, apps/vault, apps/tictactoe):
   1. stage a copy holding only gnomod.toml and the non-test .gno files
      (test data stays off-chain; source is charged per byte at deploy);
   2. skip it when vm/qpkgmeta_json already reports it (live or inert);
@@ -25,7 +25,8 @@ import chain  # noqa: E402
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 ORDER = [("gm", "gno/p/xorealm/gm"), ("guard", "gno/p/xorealm/guard"),
          ("registry", "gno/r/xorealm/registry"), ("hub", "gno/r/xorealm/hub"),
-         ("digits", "gno/r/xorealm/digits"), ("vault", "gno/r/xorealm/apps/vault")]
+         ("digits", "gno/r/xorealm/digits"), ("vault", "gno/r/xorealm/apps/vault"),
+         ("tictactoe", "gno/r/xorealm/apps/tictactoe")]
 
 
 def stage(src, dst):
