@@ -4,20 +4,23 @@ usage: XOREALM_NET=local|onyx|mainnet python3 -I tools/scenario.py
 
 Steps (keys from the local keyring: citadel-deployer, citadel-owner, citadel-agent;
 recipients: the rec1 and rec2 test addresses):
-  1. models: upload the digit and wallet nets if the registry lacks them (tools/upload.py)
+  1. models: publish the wallet, tic-tac-toe and 512 digit nets on the Model Hub
+     with listings and test cases; SelfTest each (tools/publish.py)
   2. digits: Record a golden digit, then replay its receipt with a free qeval
   3. tamper: upload a copy of the wallet net with one bit flipped but the original
-     hash declared -> Finish is rejected with "registry: hash mismatch"
+     hash declared -> Finish is rejected with "hub: hash mismatch"
   4. vault: Create, Deposit, ConfirmRecipient(rec1)
   5. an ordinary payment to the confirmed recipient -> ALLOW, paid
   6. a large payment to a new address -> REVIEW, held; the owner approves it
-  7. replay both receipts with free qeval queries (vault.Replay, registry.Eval)
+  7. replay both receipts with free qeval queries (vault.Replay, hub.Eval)
+  8. tic-tac-toe: one full game (X takes the lowest empty cell), every AI move
+     replayed with a free qeval; then the hub's usage counts
 
 Amounts for steps 5 and 6 are chosen with the free Preview query before sending,
 and the chosen amounts are printed: the script shows real decisions on real state;
 it picks which payments to make.
 
-Writes build/evidence-<net>.json (tx hashes, gas, heights, query results) and a
+Writes build/evidence-<net>-hub.json (tx hashes, gas, heights, query results) and a
 log in build/logs/scenario-<net>.log.
 """
 import base64
@@ -30,6 +33,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import chain  # noqa: E402
 import gm1ref  # noqa: E402
+import publish  # noqa: E402
 import upload  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -75,15 +79,18 @@ def main():
     global log
     os.makedirs(os.path.join(ROOT, "build", "logs"), exist_ok=True)
     log = open(os.path.join(ROOT, "build", "logs", "scenario-%s.log" % ev["net"]), "a")
-    reg, dig, vlt = chain.realm("registry"), chain.realm("digits"), chain.realm("vault")
+    reg, dig, vlt = chain.realm("hub"), chain.realm("digits"), chain.realm("vault")
+    ttt = chain.realm("tictactoe")
 
-    # 1. models
-    digits_id = upload.main(os.path.join(ROOT, "models/digits/digits-784-256-10.gm1"), "digits-784-256-10")
-    wallet_id = upload.main(os.path.join(ROOT, "models/wallet/wallet-v2.gm1"), "wallet-v2")
-    step("models registered", result="digits=%d wallet=%d" % (digits_id, wallet_id))
+    # 1. models on the hub, with listings and test cases
+    ids = {n: publish.publish(n, publish.MODELS[n], log) for n in ("wallet", "tictactoe", "digits")}
+    wallet_id, digits_id, ttt_id = ids["wallet"], ids["digits"], ids["tictactoe"]
+    step("models published on the hub", result=" ".join("%s=%d" % kv for kv in ids.items()))
+    for n, mid in ids.items():
+        step("qeval hub.SelfTest(%s)" % n, result=" ".join(q("%s.SelfTest(%d, 0, %d)" % (reg, mid, publish.MODELS[n]["tests"])).split()))
 
     # 2. digits: record + replay
-    g = json.load(open(os.path.join(ROOT, "models/digits/golden.json")))["vectors"][0]
+    g = json.load(open(os.path.join(ROOT, "models/digits/digits-784-512-10_golden.json")))["vectors"][0]
     r = must(chain.call(log, "citadel-deployer", dig, "Record", [g["input_hex"]], gas=60_000_000), "digits.Record")
     n = ints(r["data"])[0]
     step("digits.Record (label %d)" % g["label"], r)
@@ -100,13 +107,13 @@ def main():
     vsha = gm1ref.sha256_hex(bytes(variant))
     tampered = bytearray(variant)
     tampered[100] ^= 1
-    r = must(chain.call(log, "citadel-deployer", reg, "Begin", ["tampered-demo", len(tampered), vsha], gas=30_000_000), "registry.Begin (tamper demo)")
+    r = must(chain.call(log, "citadel-deployer", reg, "Begin", ["tampered-demo", len(tampered), vsha], gas=30_000_000), "hub.Begin (tamper demo)")
     up = ints(r["data"])[0]
-    must(chain.call(log, "citadel-deployer", reg, "Append", [up, base64.b64encode(bytes(tampered)).decode()], gas=40_000_000), "registry.Append (tampered bytes)")
+    must(chain.call(log, "citadel-deployer", reg, "Append", [up, base64.b64encode(bytes(tampered)).decode()], gas=40_000_000), "hub.Append (tampered bytes)")
     r = chain.call(log, "citadel-deployer", reg, "Finish", [up], gas=60_000_000)
-    step("registry.Finish on tampered bytes", r, expected="rejected: registry: hash mismatch",
+    step("hub.Finish on tampered bytes", r, expected="rejected: hub: hash mismatch",
          rejected=(not r["ok"]) and "hash mismatch" in (r.get("error") or ""))
-    must(chain.call(log, "citadel-deployer", reg, "Cancel", [up], gas=30_000_000), "registry.Cancel (tamper demo)")
+    must(chain.call(log, "citadel-deployer", reg, "Cancel", [up], gas=30_000_000), "hub.Cancel (tamper demo)")
 
     # 4. vault
     r = must(chain.call(log, "citadel-owner", vlt, "Create",
@@ -142,12 +149,30 @@ def main():
         info = q("%s.ReceiptInfo(%d, %d)" % (vlt, vid, n))
         fhex = re.findall(r'"([0-9a-f]{16})" string', info)[0]
         step("qeval vault.Replay(%d, %d)" % (vid, n), result=q("%s.Replay(%d, %d)" % (vlt, vid, n)))
-        step("qeval registry.Eval(wallet, features)", result=q('%s.Eval(%d, "%s")' % (reg, wallet_id, fhex)))
+        step("qeval hub.Eval(wallet, features)", result=q('%s.Eval(%d, "%s")' % (reg, wallet_id, fhex)))
     status = q("%s.Status(%d)" % (vlt, vid))
     step("qeval vault.Status", result=" ".join(status.split()))
 
+    # 8. tic-tac-toe: one full game, every AI move replayed
+    r = must(chain.call(log, "citadel-owner", ttt, "NewGame", [], gas=20_000_000), "tictactoe.NewGame")
+    gid = ints(r["data"])[0]
+    step("tictactoe.NewGame", r, game=gid)
+    board, state = "." * 9, "your move"
+    while state == "your move":
+        cell = board.index(".")
+        r = must(chain.call(log, "citadel-owner", ttt, "Move", [gid, cell], gas=60_000_000), "tictactoe.Move")
+        state = re.findall(r'"([^"]*)" string', r["data"])[0]
+        step("tictactoe.Move X=%d" % cell, r, ai=ints(r["data"])[0], state=state)
+        board = re.findall(r'"([.XO]{9})" string', q("%s.Board(%d)" % (ttt, gid)))[0]
+        if ints(r["data"])[0] >= 0:
+            m = len([c for c in board if c != "."])
+            step("qeval tictactoe.Replay(%d, %d)" % (gid, m), result=q("%s.Replay(%d, %d)" % (ttt, gid, m)))
+    step("game over", result=state, board=board)
+    for nm, mid in ids.items():
+        step("qeval hub.Uses(%s)" % nm, result=" ".join(q("%s.Uses(%d)" % (reg, mid)).split()))
+
     ev["finished"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    out = os.path.join(ROOT, "build", "evidence-%s.json" % ev["net"])
+    out = os.path.join(ROOT, "build", "evidence-%s-hub.json" % ev["net"])
     json.dump(ev, open(out, "w"), indent=1)
     print("evidence:", out)
 

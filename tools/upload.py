@@ -1,4 +1,4 @@
-"""Upload a GM1 model to the XORealm registry in chunks; resumes if interrupted.
+"""Upload a GM1 model to the XORealm Model Hub (or the registry) in chunks; resumes if interrupted.
 
 usage: XOREALM_NET=local|onyx|mainnet python3 -I tools/upload.py <model.gm1> <name> [key] [chunk_bytes]
 
@@ -7,6 +7,7 @@ and stop. Otherwise reuse the upload ID saved in build/uploads/<net>-<sha>.json
 (when the registry still has that upload) or call Begin; Append the bytes the
 registry has not received yet (UploadStatus says how many); then Finish.
 Every transaction is logged to build/logs/upload-<net>-<name>.log.
+XOREALM_STORE=hub|registry picks the target realm (default hub).
 UPLOAD_MAX_APPENDS=n stops after n Append transactions (to rehearse a resume).
 """
 import base64
@@ -31,11 +32,12 @@ def main(path, name, key="citadel-deployer", chunk=16384):
     gm1ref.parse(b)  # refuse to upload a model the registry would reject
     sha = gm1ref.sha256_hex(b)
     net = os.environ.get("XOREALM_NET", "local")
-    reg = chain.realm("registry")
+    store = os.environ.get("XOREALM_STORE", "hub")
+    reg = chain.realm(store)
     os.makedirs(os.path.join(ROOT, "build", "logs"), exist_ok=True)
     os.makedirs(os.path.join(ROOT, "build", "uploads"), exist_ok=True)
     log = open(os.path.join(ROOT, "build", "logs", "upload-%s-%s.log" % (net, name)), "a")
-    state = os.path.join(ROOT, "build", "uploads", "%s-%s.json" % (net, sha))
+    state = os.path.join(ROOT, "build", "uploads", "%s-%s-%s.json" % (net, store, sha))
 
     d, err = chain.qeval('%s.ByHash("%s")' % (reg, sha))
     if err:
