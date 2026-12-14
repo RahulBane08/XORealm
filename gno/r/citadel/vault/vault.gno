@@ -40,7 +40,10 @@ const WalletModelSha256 = "a7019cd2970016d5cdf4bd6973f1f8adc7570bdb28ed331981b4c
 // Policy and limits.
 const (
 	// AllowMargin: ALLOW needs score_ALLOW - max(score_REVIEW, score_BLOCK) >= AllowMargin
-	// (chosen on validation data when the model was trained).
+	// (chosen on validation data when the model was trained). For the pinned
+	// wallet net that lead is always odd (score_i - score_j has the fixed
+	// parity of popcount(w_i XOR w_j) + thr_j - thr_i), so a margin of 2
+	// acts as 3.
 	AllowMargin = 2
 	// NearBit is the feature bit set for a lookalike of a confirmed recipient.
 	NearBit = 56

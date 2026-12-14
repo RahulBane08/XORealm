@@ -33,6 +33,11 @@ jobs:
       - name: Random differential nets (1,000)
         run: python3 -I tools/gen_diff.py gno/p/citadel/gm/z_diff_gen_test.gno 1215 1000
 
+      - name: Vault simulation (Gno == Python, cap invariants)
+        run: |
+          python3 -m pip install --quiet numpy
+          python3 -I tools/vault_sim.py gno/r/citadel/vault/z_sim_gen_test.gno 1215 60 45
+
       - name: gno test
         run: |
           for d in $(find gno -name gnomod.toml -exec dirname {} \;); do
