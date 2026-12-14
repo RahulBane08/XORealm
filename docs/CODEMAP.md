@@ -20,10 +20,17 @@ Graph tools do not parse `.gno`, so this file maps the Gno code by hand.
 - Render (mux): `""` model list, `model/{id}` model page with the qeval replay line.
 - Tests: `registry_test.gno`; `z_models_test.gno` (generated model hex).
 
+## gno/r/citadel/digits — draw-a-digit
+- `ModelSha256` pins the 784-256-10 net; `modelID()` resolves it with `registry.ByHash`.
+- `Classify(inputHex) string` (non-crossing, free via qeval); `Record(cur, inputHex) int` (receipt + "DigitRead" event); `Count`, `Receipt(n)`.
+- Receipts: ring of `MaxReceipts` (500), receipt n at index (n-1) % 500.
+- Render (mux): `""` latest receipts, `receipt/{n}` SVG of the input (`drawInput`), scores, qeval replay line.
+- Tests: `digits_test.gno` (256 goldens through Classify, receipts, ring, SVG pixels); `z_digits_data_test.gno` (generated).
+
 ## tools/
 - `gm1ref.py`: Python reference (same rules and messages as the Gno package).
 - `gen_diff.py`: random differential nets → Gno test.
-- `mutate.py <spec> <scratch>`: mutation test runner; specs in `tools/mutants/` (`gm`, `registry`).
+- `mutate.py <spec> <scratch>`: mutation test runner; specs in `tools/mutants/` (`gm`, `registry`, `digits`).
 - `gas_gm.py`: eval-only gas budgets.
 - `check_words.py`: wording check.
 - `gen/`: generators for Gno source and test data.
