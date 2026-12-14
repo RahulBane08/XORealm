@@ -1,0 +1,60 @@
+# Vault threat model
+
+## What the vault promises
+
+The **limits** decide how much any agent can ever move. They hold whatever the
+model says, and they are checked again when the owner approves a held payment:
+
+| Limit | Rule |
+|---|---|
+| Per payment | `amount <= perTx` |
+| Rolling day | paid in the last 24 to 25 hours (hour buckets) `+ amount <= perDay` |
+| Lifetime | `lifetimePaid + amount <= lifetime`, across every agent the vault ever had |
+| Unconfirmed recipients | paid to unconfirmed addresses in the rolling day `+ amount <= newPerDay` (0 = confirmed only) |
+| Recipients per day | distinct recipients in the rolling day, including this one, `<= recipientsPerDay` |
+| Payments per day | at most 32 |
+| Agent lease | proposals stop at the lease end; the owner can revoke or replace the agent at any time |
+| Balance | never pays more than the vault holds |
+
+So the most a lost agent key can cost is `min(lifetime - lifetimePaid, balance)`,
+paced by `perDay`. Evidence: `TestCapBoundaries`, `TestLifetimeCapSurvivesAgentRotation`,
+and 2,565 simulated proposals with the invariants checked after every step
+(`tools/vault_sim.py`, 0 violations). Every limit has a mutant that turns the suite red
+(`tools/mutants/vault.py`, 25/25).
+
+The **model** sorts payments that are inside the limits. ALLOW pays; REVIEW holds the
+payment for the owner (one at a time, 24 hours); BLOCK refuses it and adds a strike, and
+two strikes freeze the vault until the owner unfreezes it. Every decision leaves a receipt
+with its features, scores, a measured counterfactual and a free replay query.
+
+## Who we defend against
+
+**In scope: the agent key is lost or the agent misbehaves, and the owner is offline.**
+The limits bound the loss. The model adds an early signal: payments that look unlike the
+vault's own history (new recipients, large shares of the balance, bursts, odd hours,
+lookalike addresses) go to REVIEW or BLOCK, so the owner sees them on the dashboard.
+
+**Stated limits of the model (from our own measurements):**
+- A patient attacker who stays inside the limits and mimics normal payments can drain the
+  limits over time. In the research harness, a blind script paying 1.9% every 2 hours to
+  one reused address took the full lifetime limit from 26 of 100 vaults against the best
+  research model (mean 0.186 of the vault, median 0, max 0.5 of the vault = the full
+  lifetime limit). This is why the limits are the guarantee and the model is triage.
+- Those attack figures come from the research models
+  (`research-1215/reviews/claude-adversary.md`), not from the shipped v2 net. The shipped
+  net is trained on synthetic data (`tools/wallet/`); it has not been adversarially trained,
+  and its attack numbers have not been measured yet.
+- The model and its weights are public (that is what makes decisions replayable). An
+  attacker can run the model offline and choose payments it ALLOWs. The limits still bound
+  the result.
+- The lookalike bit covers addresses that share the leading 6 and trailing 4 characters with a
+  confirmed recipient. Other lookalike patterns are left to the confirmed-recipient limit.
+
+**Out of scope:** a stolen owner key (the owner can withdraw everything by design), bugs
+in the gno.land VM or banker, and front-end phishing of the owner.
+
+## Owner recovery
+
+`Withdraw` works at any time, frozen or not. `Freeze`, `RevokeAgent`, `SetAgent` and
+`RemoveRecipient` take effect immediately. Owner actions also update the "owner inactive"
+features, so an absent owner makes the model more careful.
