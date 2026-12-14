@@ -26,12 +26,12 @@ func simInvariants(t *testing.T, id int, wantBalance, wantPaid int64) {
 	t.Helper()
 	v := get(id)
 	uassert.Equal(t, wantBalance, v.balance, "balance")
-	uassert.Equal(t, wantPaid, v.lifetimePaid, "lifetime paid")
-	urequire.True(t, v.lifetimePaid <= v.lifetime, "lifetime cap held")
-	_, daySum, _, _ := v.window(now(), "")
-	urequire.True(t, daySum <= v.perDay, "24h cap held")
+	uassert.Equal(t, wantPaid, v.LifetimePaid, "lifetime paid")
+	urequire.True(t, v.LifetimePaid <= v.Lifetime, "lifetime cap held")
+	_, daySum, _, _ := v.Window(now(), "")
+	urequire.True(t, daySum <= v.PerDay, "24h cap held")
 	urequire.True(t, v.balance >= 0, "balance non-negative")
-	for _, h := range v.hist {
-		urequire.True(t, h.Amount <= v.perTx, "per-payment cap held")
+	for _, h := range v.Hist {
+		urequire.True(t, h.Amount <= v.PerTx, "per-payment cap held")
 	}
 }

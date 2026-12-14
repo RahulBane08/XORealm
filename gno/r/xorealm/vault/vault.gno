@@ -32,6 +32,7 @@ import (
 	"gno.land/p/nt/avl/v0"
 	"gno.land/p/nt/seqid/v0"
 
+	"gno.land/p/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/guard"
 	"gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/registry"
 )
 
@@ -45,18 +46,18 @@ const (
 	// wallet net that lead is always odd (score_i - score_j has the fixed
 	// parity of popcount(w_i XOR w_j) + thr_j - thr_i), so a margin of 2
 	// acts as 3.
-	AllowMargin = 2
+	AllowMargin = guard.AllowMargin
 	// NearBit is the feature bit set for a lookalike of a confirmed recipient.
-	NearBit = 56
+	NearBit = guard.NearBit
 	// StrikeLimit BLOCK verdicts freeze the vault.
 	StrikeLimit = 2
 	// ReviewTTL is how long a held payment waits for the owner, in seconds.
 	ReviewTTL = 86400
 	// MaxPaymentsPer24h bounds payments per rolling day, so the 64-entry
 	// history always covers the whole 24-hour window.
-	MaxPaymentsPer24h = 32
+	MaxPaymentsPer24h = guard.MaxPaymentsPer24h
 	// MaxConfirmed is the size limit of a vault's confirmed recipient list.
-	MaxConfirmed = 32
+	MaxConfirmed = guard.MaxConfirmed
 	// MaxReceipts receipts are kept per vault; a new one replaces the oldest.
 	MaxReceipts = 32
 	// MinLease and MaxLease bound an agent lease, in seconds.
@@ -66,18 +67,22 @@ const (
 
 // Verdicts.
 const (
-	Allow  = 0
-	Review = 1
-	Block  = 2
+	Allow  = guard.Allow
+	Review = guard.Review
+	Block  = guard.Block
+)
+
+// Feature constants, from the guard.
+const (
+	HistCap   = guard.HistCap
+	NFeatures = guard.NFeatures
+	MaxAmount = guard.MaxAmount
+	MaxWeek   = guard.MaxWeek
+	NearPre   = guard.NearPre
+	NearSuf   = guard.NearSuf
 )
 
 var verdictNames = []string{"ALLOW", "REVIEW", "BLOCK"}
-
-type bucket struct {
-	hour  int64 // unix hour this bucket holds
-	count int64
-	sum   int64
-}
 
 type payment struct {
 	to        address
@@ -108,18 +113,9 @@ type vault struct {
 	agent      address // empty when revoked
 	leaseUntil int64
 
-	perTx, perDay, lifetime, newPerDay int64
-	recipientsPerDay                   int
-	weekRef                            int64
+	*guard.State // limits, history, hour ring, confirmed recipients, owner time
 
-	balance      int64 // ugnot held for this vault
-	lifetimePaid int64
-
-	confirmed []string
-	hist      []histTx // last HistCap paid transfers, oldest first
-	histConf  []bool   // whether each hist recipient was confirmed when paid
-	week      [168]bucket
-	ownerT    int64
+	balance int64 // ugnot held for this vault
 
 	pending  *payment
 	receipts []*receipt // ring
@@ -172,7 +168,7 @@ func ownerOf(id int, caller address) *vault {
 	if v.owner != caller {
 		panic("vault: not the owner")
 	}
-	v.ownerT = now()
+	v.OwnerT = now()
 	return v
 }
 
@@ -232,8 +228,8 @@ func Create(cur realm, agent address, perTx, perDay, lifetime, newPerDay int64, 
 	id := int(ids.Next())
 	t := now()
 	vaults.Set(key(id), &vault{id: id, owner: owner, agent: agent, leaseUntil: t + leaseSeconds,
-		perTx: perTx, perDay: perDay, lifetime: lifetime, newPerDay: newPerDay,
-		recipientsPerDay: recipientsPerDay, weekRef: weekRef, ownerT: t,
+		State: guard.NewState(guard.Limits{PerTx: perTx, PerDay: perDay, Lifetime: lifetime, NewPerDay: newPerDay,
+			RecipientsPerDay: recipientsPerDay, WeekRef: weekRef}, t),
 		receipts: make([]*receipt, MaxReceipts)})
 	chain.Emit("VaultCreated", "vault", strconv.Itoa(id), "owner", owner.String(), "agent", agent.String())
 	return id
@@ -268,13 +264,9 @@ func ConfirmRecipient(cur realm, id int, to address) {
 	if !to.IsValid() {
 		panic("vault: bad address")
 	}
-	if contains(v.confirmed, to.String()) {
-		return
+	if r := v.Confirm(to.String()); r != "" {
+		panic("vault: " + r)
 	}
-	if len(v.confirmed) >= MaxConfirmed {
-		panic("vault: too many confirmed recipients")
-	}
-	v.confirmed = append(v.confirmed, to.String())
 }
 
 // RemoveRecipient drops to from the confirmed list. Owner only.
@@ -282,13 +274,7 @@ func ConfirmRecipient(cur realm, id int, to address) {
 func RemoveRecipient(cur realm, id int, to address) {
 	to = canon(to)
 	v := ownerOf(id, cur.Previous().Address())
-	out := v.confirmed[:0:0]
-	for _, x := range v.confirmed {
-		if x != to.String() {
-			out = append(out, x)
-		}
-	}
-	v.confirmed = out
+	v.Unconfirm(to.String())
 }
 
 // SetAgent names a new agent with a fresh lease and clears strikes. A payment
@@ -361,70 +347,15 @@ func send(cur realm, to address, amount int64) {
 
 // ---- limits ----
 
-// window returns, for the 24-hour window (every payment whose hour satisfies
-// nowHour - hour <= 24, so the last 24 to 25 hours): the payment count and
-// sum, the sum paid to recipients that were unconfirmed when paid, and the
-// number of distinct recipients including to. MaxPaymentsPer24h keeps every
-// payment of the window inside the 64-entry history.
-func (v *vault) window(t int64, to string) (count, sum, newSum int64, recipients int) {
-	nh := t / 3600
-	for i := 0; i < 168; i++ {
-		b := v.week[i]
-		if b.count > 0 && nh-b.hour <= 24 {
-			count += b.count
-			sum += b.sum
-		}
-	}
-	seen := []string{to}
-	for i, h := range v.hist {
-		if nh-h.Time/3600 <= 24 {
-			if !v.histConf[i] {
-				newSum += h.Amount
-			}
-			if !contains(seen, h.To) {
-				seen = append(seen, h.To)
-			}
-		}
-	}
-	return count, sum, newSum, len(seen)
-}
-
-// checkLimits panics with the first hard limit a payment of amount to to
-// would break at time t:
-//
-//	"vault: frozen", "vault: amount must be positive",
-//	"vault: over the per-payment cap", "vault: over the 24h cap",
-//	"vault: over the lifetime cap", "vault: insufficient balance",
-//	"vault: too many payments in 24h", "vault: too many recipients in 24h",
-//	"vault: over the 24h cap for unconfirmed recipients"
+// checkLimits panics with "vault: frozen" or the first hard limit (see
+// guard.State.Check) a payment of amount to to would break at time t, as
+// "vault: " + reason.
 func (v *vault) checkLimits(to address, amount int64, t int64) {
 	if v.frozen {
 		panic("vault: frozen")
 	}
-	if amount <= 0 {
-		panic("vault: amount must be positive")
-	}
-	if amount > v.perTx {
-		panic("vault: over the per-payment cap")
-	}
-	count, sum, newSum, recipients := v.window(t, to.String())
-	if sum+amount > v.perDay {
-		panic("vault: over the 24h cap")
-	}
-	if v.lifetimePaid+amount > v.lifetime {
-		panic("vault: over the lifetime cap")
-	}
-	if amount > v.balance {
-		panic("vault: insufficient balance")
-	}
-	if count+1 > MaxPaymentsPer24h {
-		panic("vault: too many payments in 24h")
-	}
-	if recipients > v.recipientsPerDay {
-		panic("vault: too many recipients in 24h")
-	}
-	if !contains(v.confirmed, to.String()) && newSum+amount > v.newPerDay {
-		panic("vault: over the 24h cap for unconfirmed recipients")
+	if r := v.Check(to.String(), amount, v.balance, t); r != "" {
+		panic("vault: " + r)
 	}
 }
 
@@ -434,46 +365,15 @@ func (v *vault) pay(cur realm, to address, amount int64, t int64) {
 	send(cur, to, amount)
 }
 
-// record books a payment: balance, lifetime total, the 64-entry history
-// (oldest entries drop first, with their confirmation flags) and the hour ring.
+// record books a payment: the balance here, the rest in the guard state.
 func (v *vault) record(to address, amount int64, t int64) {
 	v.balance -= amount
-	v.lifetimePaid += amount
-	v.hist = append(v.hist, histTx{Amount: amount, To: to.String(), Height: 0, Time: t})
-	v.histConf = append(v.histConf, contains(v.confirmed, to.String()))
-	if len(v.hist) > HistCap {
-		v.hist = v.hist[len(v.hist)-HistCap:]
-		v.histConf = v.histConf[len(v.histConf)-HistCap:]
-	}
-	h := t / 3600
-	b := &v.week[h%168]
-	if b.hour != h {
-		b.hour, b.count, b.sum = h, 0, 0
-	}
-	b.count++
-	b.sum += amount
-}
-
-// weekTotals returns the paid count and sum in the 168-hour ring
-// (0 <= nowHour - hour < 168).
-func (v *vault) weekTotals(t int64) (int64, int64) {
-	nh := t / 3600
-	var c, s int64
-	for i := 0; i < 168; i++ {
-		b := v.week[i]
-		if b.count > 0 && nh-b.hour >= 0 && nh-b.hour < 168 {
-			c += b.count
-			s += b.sum
-		}
-	}
-	return c, s
+	v.Record(to.String(), amount, t)
 }
 
 // featuresFor computes the 64 feature bits for paying amount to to at time t.
 func (v *vault) featuresFor(to string, amount int64, t int64) string {
-	wc, ws := v.weekTotals(t)
-	return features(v.hist, amount, to, v.balance, t,
-		&featState{Confirmed: v.confirmed, WeekCount: wc, WeekSum: ws, WeekRef: v.weekRef, OwnerT: v.ownerT})
+	return v.Features(to, amount, v.balance, t)
 }
 
 // ---- model + policy ----
@@ -486,56 +386,23 @@ func walletModel() int {
 	return id
 }
 
-// decide applies the vault policy to the model scores [ALLOW, REVIEW, BLOCK]:
-// risk first on ties (BLOCK, then REVIEW, when it holds the top score);
-// ALLOW only with a lead of at least AllowMargin; a lookalike recipient
-// (feature bit NearBit) is never ALLOWed.
-func decide(scores []int, feat string) int {
-	top := scores[0]
-	for _, s := range scores[1:] {
-		if s > top {
-			top = s
-		}
+// decide applies the guard policy (guard.Decide) to scores [ALLOW, REVIEW, BLOCK].
+func decide(scores []int, feat string) int { return guard.Decide(scores, feat) }
+
+// modelFn is the call-local guard.Model for registry model id.
+func modelFn(id int) guard.Model {
+	return func(f string) []int {
+		s, _ := registry.EvalBytes(id, f)
+		return s
 	}
-	if scores[2] == top {
-		return Block
-	}
-	if scores[1] == top {
-		return Review
-	}
-	other := scores[1]
-	if scores[2] > other {
-		other = scores[2]
-	}
-	if scores[0]-other < AllowMargin {
-		return Review
-	}
-	if (feat[NearBit/8]>>uint(NearBit%8))&1 == 1 {
-		return Review
-	}
-	return Allow
 }
 
 // judge evaluates the model and the policy on a feature string.
-func judge(model int, feat string) ([]int, int) {
-	scores, _ := registry.EvalBytes(model, feat)
-	return scores, decide(scores, feat)
-}
+func judge(model int, feat string) ([]int, int) { return guard.Judge(modelFn(model), feat) }
 
-// counterfactual re-runs the model on a changed payment and describes the
-// result: the same amount to the first confirmed recipient when to is not
-// confirmed and a confirmed recipient exists; otherwise half the amount to
-// the same recipient; an empty string when half the amount is 0 ugnot.
+// counterfactual: see guard.State.Counterfactual.
 func (v *vault) counterfactual(model int, to address, amount int64, t int64) string {
-	if !contains(v.confirmed, to.String()) && len(v.confirmed) > 0 {
-		_, d := judge(model, v.featuresFor(v.confirmed[0], amount, t))
-		return "the same payment to confirmed recipient " + v.confirmed[0] + " -> " + verdictNames[d]
-	}
-	if amount/2 > 0 {
-		_, d := judge(model, v.featuresFor(to.String(), amount/2, t))
-		return "half the amount (" + strconv.FormatInt(amount/2, 10) + " ugnot) to the same recipient -> " + verdictNames[d]
-	}
-	return ""
+	return v.Counterfactual(modelFn(model), to.String(), amount, v.balance, t)
 }
 
 func (v *vault) addReceipt(r *receipt) int {
@@ -590,7 +457,7 @@ func Propose(cur realm, id int, to address, amount int64) (string, int) {
 	feat := v.featuresFor(to.String(), amount, t)
 	scores, d := judge(model, feat)
 	r := &receipt{time: t, height: 0, to: to, amount: amount, feat: feat, scores: scores, verdict: d,
-		modelID: model, confirmed: contains(v.confirmed, to.String())}
+		modelID: model, confirmed: v.IsConfirmed(to.String())}
 	r.height = heightNow()
 	r.cf = v.counterfactual(model, to, amount, t)
 	switch d {

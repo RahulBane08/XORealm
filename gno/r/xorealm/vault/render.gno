@@ -22,7 +22,7 @@ func Count() int { return vaults.Size() }
 // Panics: "vault: unknown vault".
 func Status(id int) (balance, lifetimePaid int64, strikes int, frozen, held bool) {
 	v := get(id)
-	return v.balance, v.lifetimePaid, v.strikes, v.frozen, v.heldNow(now())
+	return v.balance, v.LifetimePaid, v.strikes, v.frozen, v.heldNow(now())
 }
 
 // Preview returns the 64 feature bits (hex) and the verdict the vault would
@@ -105,7 +105,7 @@ func renderHome(res *mux.ResponseWriter, req *mux.Request) {
 	vaults.ReverseIterateByOffset(0, 20, func(k string, x any) bool {
 		v := x.(*vault)
 		b.WriteString("| [" + strconv.Itoa(v.id) + "](" + strings.TrimPrefix(selfPath, "gno.land") + ":vault/" + strconv.Itoa(v.id) + ") | " + v.owner.String() + " | " +
-			i64(v.balance) + " | " + i64(v.lifetimePaid) + " | " + statusWord(v) + " |\n")
+			i64(v.balance) + " | " + i64(v.LifetimePaid) + " | " + statusWord(v) + " |\n")
 		return false
 	})
 	res.Write(b.String())
@@ -155,7 +155,7 @@ func renderVault(res *mux.ResponseWriter, req *mux.Request) {
 	}
 	v := get(id)
 	t := now()
-	_, daySum, newSum, _ := v.window(t, "")
+	_, daySum, newSum, _ := v.Window(t, "")
 	var b strings.Builder
 	b.WriteString("# Vault " + strconv.Itoa(id) + "\n\n")
 	b.WriteString("| | |\n|---|---|\n| Owner | " + v.owner.String() + " |\n")
@@ -166,15 +166,15 @@ func renderVault(res *mux.ResponseWriter, req *mux.Request) {
 	b.WriteString("| Agent | " + agent + " |\n| Balance | " + i64(v.balance) + " ugnot |\n| Status | " + statusWord(v) +
 		" |\n| Strikes | " + strconv.Itoa(v.strikes) + " of " + strconv.Itoa(StrikeLimit) + " |\n\n")
 	b.WriteString("## Limits\n\n")
-	b.WriteString("Per payment: " + i64(v.perTx) + " ugnot. Recipients per 24h: " + strconv.Itoa(v.recipientsPerDay) + ".\n\n")
-	b.WriteString(meter("Paid in the last 24h", daySum, v.perDay))
-	b.WriteString(meter("Paid to unconfirmed recipients in the last 24h", newSum, v.newPerDay))
-	b.WriteString(meter("Paid in total (lifetime cap)", v.lifetimePaid, v.lifetime))
+	b.WriteString("Per payment: " + i64(v.PerTx) + " ugnot. Recipients per 24h: " + strconv.Itoa(v.RecipientsPerDay) + ".\n\n")
+	b.WriteString(meter("Paid in the last 24h", daySum, v.PerDay))
+	b.WriteString(meter("Paid to unconfirmed recipients in the last 24h", newSum, v.NewPerDay))
+	b.WriteString(meter("Paid in total (lifetime cap)", v.LifetimePaid, v.Lifetime))
 	b.WriteString("## Confirmed recipients\n\n")
-	if len(v.confirmed) == 0 {
+	if len(v.Confirmed) == 0 {
 		b.WriteString("None yet.\n\n")
 	}
-	for _, x := range v.confirmed {
+	for _, x := range v.Confirmed {
 		b.WriteString("- " + x + "\n")
 	}
 	if v.pending != nil && !v.heldNow(t) {

@@ -1,4 +1,4 @@
-package vault
+package guard
 
 // Wallet features v2: 64 bits describing a proposed payment against the
 // vault's own state (its paid history, balance, confirmed recipients, weekly
@@ -7,7 +7,7 @@ package vault
 // the tests check Gno == Python on payments made through this realm.
 
 const (
-	// HistCap is the number of paid transfers the vault keeps for features.
+	// HistCap is the number of paid transfers a guarded wallet keeps for features.
 	HistCap = 64
 	// NFeatures is the number of feature bits (the model input width).
 	NFeatures = 64
@@ -30,8 +30,8 @@ type featState struct {
 	OwnerT    int64    // unix time of the last authenticated owner action (initialised at creation)
 }
 
-// histTx is one retained paid transfer of the vault.
-type histTx struct {
+// HistTx is one retained paid transfer of the vault.
+type HistTx struct {
 	Amount int64
 	To     string
 	Height int64
@@ -41,7 +41,7 @@ type histTx struct {
 // features returns the 64 v2 feature bits packed LSB-first into 8 bytes.
 // Preconditions (the caller checks them): 0 < amount <= bal <= MaxAmount,
 // nowT >= every hist Time. Panics: "vault: bad amount/balance".
-func features(hist []histTx, amount int64, to string, bal int64, nowT int64, vs *featState) string {
+func features(hist []HistTx, amount int64, to string, bal int64, nowT int64, vs *featState) string {
 	if amount <= 0 || amount > bal || bal > MaxAmount {
 		panic("vault: bad amount/balance")
 	}

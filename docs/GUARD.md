@@ -18,17 +18,12 @@ type Limits struct{ PerTx, PerDay, Lifetime, NewPerDay int64; RecipientsPerDay i
 // func(f string) []int { s, _ := hub.EvalBytes(id, f); return s }.
 type Model func(feat string) []int
 
-// State is one wallet's guard state: limits, the 64-entry history (+ the
-// confirmed-when-paid flags), the 168-slot hour ring, confirmed recipients,
-// the lifetime total and the last owner action time. Fields unexported.
-type State struct{ /* limits, lifetimePaid, confirmed, hist, histConf, week, ownerT */ }
+// State is one wallet's guard state, owned and stored by the realm. Fields are
+// exported (the realm renders them; a realm embeds *State, so v.PerTx works).
+type State struct{ Limits; LifetimePaid int64; Confirmed []string; Hist []HistTx; HistConf []bool; Week [168]Bucket; OwnerT int64 }
 
 func NewState(l Limits, ownerT int64) *State
-func (s *State) Limits() Limits
-func (s *State) LifetimePaid() int64
-func (s *State) Touch(t int64)                       // authenticated owner action (ownerT)
 func (s *State) IsConfirmed(to string) bool
-func (s *State) Confirmed() []string                 // copy
 func (s *State) Confirm(to string) string            // "" or "too many confirmed recipients"; idempotent, as today
 func (s *State) Unconfirm(to string)                 // no-op when absent, as today
 
@@ -41,14 +36,15 @@ func (s *State) Check(to string, amount, bal, t int64) string
 func (s *State) Record(to string, amount, t int64)  // after a payout: history, ring, lifetime
 func (s *State) Features(to string, amount, bal, t int64) string // 8 bytes, v2 layout
 func (s *State) Window(t int64, to string) (count, sum, newSum int64, recipients int) // for Render meters
+func (s *State) WeekTotals(t int64) (count, sum int64)
 
 func Decide(scores []int, feat string) int          // risk first on ties; ALLOW needs lead >= AllowMargin; bit 56 vetoes ALLOW
 func Judge(m Model, feat string) (scores []int, verdict int)
 func (s *State) Counterfactual(m Model, to string, amount, bal, t int64) string // same text as today
 
-// Receipt: what one decision needs to be replayed by anyone.
-type Receipt struct{ Time, Height int64; To string; Amount int64; Feat string; Scores []int; Verdict int; ModelSha string; FeatVersion int }
-func Replay(m Model, r *Receipt) (ok bool, scores []int, verdict int) // re-run m + Decide on r.Feat; ok = both match
+// Replay re-runs m + Decide on recorded feature bytes; ok = scores and verdict both match.
+// Receipts stay in the realm (their outcome text is realm-specific).
+func Replay(m Model, feat string, scores []int, verdict int) (ok bool, gotScores []int, gotVerdict int)
 ```
 
 Stays in the realm: escrow and banker sends, the re-entrancy latch, ownership, the agent and its lease, the held payment + ReviewTTL, strikes/StrikeLimit + freeze, the receipt ring and its realm-specific outcome text, Render.
@@ -58,4 +54,4 @@ Decided after Codex design round 1 (`build/codex-guard-design.txt`):
 - Port byte for byte: Record's `hour%168` reset, `Height = 0`, paired truncation of hist/histConf to 64; `weekTotals` (age 0..167) separate from `Window` (age <= 24, counts the candidate) and the encoder's strict `< 86400`; `featState`, `contains`, `nearMatch`, the `"vault: bad amount/balance"` panic; confirmed-list order; counterfactual on pre-payment state with both text templates.
 - The `Model` closure is call-local (captures the resolved model ID), never stored in State.
 - The realm keeps `Replay(id, n)` and its exact output; the public verifier re-hashes the hub's raw bytes against the receipt's sha before evaluating.
-- Tests need seeded-bucket and history fixtures: add copied accessors (`History()`, `Week()`) for tests only.
+- Built 15 Dec: fields exported instead of accessors (simpler; tests seed `Week`/`Hist` directly).

@@ -1,6 +1,7 @@
 package vault
 
 import (
+	"gno.land/p/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/guard"
 	"chain"
 	"chain/banker"
 	"encoding/hex"
@@ -380,10 +381,10 @@ func TestPaymentsPerDayCap(cur realm, t *testing.T) {
 	id := newVault(cur, t, 4, 8, 50, 0, 50)
 	v := get(id)
 	h := now() / 3600
-	v.week[h%168] = bucket{hour: h, count: MaxPaymentsPer24h, sum: 0}
+	v.Week[h%168] = guard.Bucket{Hour: h, Count: MaxPaymentsPer24h, Sum: 0}
 	testing.SetRealm(testing.NewUserRealm(agent))
 	uassert.AbortsWithMessage(t, cur, "vault: too many payments in 24h", func() { Propose(cross(cur), id, alice, 1) })
-	v.week[h%168] = bucket{hour: h, count: MaxPaymentsPer24h - 1, sum: 0}
+	v.Week[h%168] = guard.Bucket{Hour: h, Count: MaxPaymentsPer24h - 1, Sum: 0}
 	r, _ := Propose(cross(cur), id, alice, 1)
 	urequire.True(t, r != "", "32nd accepted")
 }
@@ -400,11 +401,11 @@ func TestHistoryCap(cur realm, t *testing.T) {
 		}
 		v.record(to, int64(i+1), now()+int64(i))
 	}
-	uassert.Equal(t, HistCap, len(v.hist))
-	uassert.Equal(t, HistCap, len(v.histConf))
-	uassert.Equal(t, int64(7), v.hist[0].Amount) // payments 1..6 dropped
-	for i, h := range v.hist {
-		uassert.Equal(t, h.To == alice.String(), v.histConf[i], "flag for entry "+itoa(i))
+	uassert.Equal(t, HistCap, len(v.Hist))
+	uassert.Equal(t, HistCap, len(v.HistConf))
+	uassert.Equal(t, int64(7), v.Hist[0].Amount) // payments 1..6 dropped
+	for i, h := range v.Hist {
+		uassert.Equal(t, h.To == alice.String(), v.HistConf[i], "flag for entry "+itoa(i))
 	}
 }
 
