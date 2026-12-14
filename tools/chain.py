@@ -55,9 +55,9 @@ def _parse(out):
         m = re.search(pat, out)
         if m:
             r[k] = int(m.group(1)) if k not in ("tx",) else m.group(1)
-    m = re.search(r"^\((.*)\)\s*$", out, re.M)
-    if m:
-        r["data"] = m.group(1)
+    vals = re.findall(r"^\((.*)\)\s*$", out, re.M)
+    if vals:
+        r["data"] = "\n".join(vals)  # one line per return value
     if not r["ok"]:
         m = re.search(r"^Data: (.*)$", out, re.M)
         logm = re.search(r"log:(.*?)(?: during operation|$)", out, re.M)
