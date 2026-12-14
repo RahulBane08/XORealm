@@ -1,0 +1,20 @@
+{
+ "name": "small",
+ "sizes": [
+  784,
+  256,
+  10
+ ],
+ "epochs": 20,
+ "train_seconds": 20.9,
+ "weights": 203264,
+ "gm1_bytes": 27495,
+ "sha256": "f4e70d0022fcb807bd7f4cfe4a0773cd9a63cce21757e83404822fa384208281",
+ "test_acc_float": 0.9618,
+ "test_acc_exact_int": 0.962,
+ "test_ties": 65,
+ "thr_min": 127,
+ "thr_max": 472,
+ "golden_n": 256,
+ "golden_correct_label": 254
+}

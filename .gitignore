@@ -1,0 +1,19 @@
+# local state and secrets
+*.env
+.env*
+*secret*
+*mnemonic*
+deployer*.txt
+# build and scratch
+build/
+logs/
+__pycache__/
+*.pyc
+.venv/
+graphify-out/
+.DS_Store
+# large data
+*.npz
+*.npy
+data/
+gno/p/citadel/gm/z_diff_gen_test.gno
