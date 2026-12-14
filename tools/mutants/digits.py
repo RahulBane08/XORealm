@@ -12,4 +12,5 @@ MUTANTS = [
     ("svg bit order", "digits.gno", "if (nib>>uint(i%4))&1 == 1 {", "if (nib>>uint(3-i%4))&1 == 1 {", None),
     ("svg row/col swapped", "digits.gno", "d.WriteString(\"M\" + strconv.Itoa(i%28) + \" \" + strconv.Itoa(i/28)", "d.WriteString(\"M\" + strconv.Itoa(i/28) + \" \" + strconv.Itoa(i%28)", None),
     ("Record returns count-1", "digits.gno", "\treturn total\n}", "\treturn total - 1\n}", None),
+    ("non-canonical receipt id accepted", "digits.gno", "strconv.Itoa(n) != req.GetVar(\"n\") || ", "", None),
 ]

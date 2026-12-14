@@ -146,7 +146,7 @@ func renderHome(res *mux.ResponseWriter, req *mux.Request) {
 
 func renderReceipt(res *mux.ResponseWriter, req *mux.Request) {
 	n, err := strconv.Atoi(req.GetVar("n"))
-	if err != nil || n < 1 || n > total || n <= total-MaxReceipts {
+	if err != nil || strconv.Itoa(n) != req.GetVar("n") || n < 1 || n > total || n <= total-MaxReceipts {
 		res.Write("# Receipt not found\n")
 		return
 	}

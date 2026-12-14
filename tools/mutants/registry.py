@@ -15,4 +15,6 @@ MUTANTS = [
     ("Verify always true", "registry.gno", "return gm.Hash(v.(string)) == e.sha", "return gm.Hash(v.(string)) == e.sha || true", None),
     ("empty chunk allowed", "registry.gno", "if len(chunk) == 0 {", "if false && len(chunk) == 0 {", None),
     ("model cap ignores open uploads", "registry.gno", "if count(&perOwner, c)+count(&open, c) >= MaxModelsPerUploader {", "if count(&perOwner, c) >= MaxModelsPerUploader {", None),
+    ("home page unbounded", "registry.gno", "models.ReverseIterateByOffset(0, renderLimit, func", "models.ReverseIterateByOffset(0, renderLimit+1, func", None),
+    ("non-canonical model id accepted", "registry.gno", "strconv.Itoa(id) != req.GetVar(\"id\") || ", "", None),
 ]

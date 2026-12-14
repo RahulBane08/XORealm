@@ -2,6 +2,7 @@ package registry
 
 import (
 	"encoding/hex"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -153,6 +154,8 @@ func TestRender(cur realm, t *testing.T) {
 	uassert.True(t, strings.Contains(page, "64-64-3"), page)
 	uassert.True(t, strings.Contains(page, ".Eval("+itoa(id)+", "), page)
 	uassert.True(t, strings.Contains(Render("model/999"), "Model not found"))
+	uassert.True(t, strings.Contains(Render("model/+"+itoa(id)), "Model not found"))
+	uassert.True(t, strings.Contains(Render("model/0"+itoa(id)), "Model not found"))
 }
 
 func itoa(i int) string { return JoinInts([]int{i}) }
@@ -186,4 +189,22 @@ func TestModelCapCountsOpenUploads(cur realm, t *testing.T) {
 	}
 	Begin(cross(cur), "last", 100, strings.Repeat("ef", 32))
 	uassert.AbortsWithMessage(t, cur, "registry: too many models", func() { Begin(cross(cur), "over", 100, strings.Repeat("ee", 32)) })
+}
+
+// TestRenderHomeBounded: the home page lists at most renderLimit models,
+// newest first.
+func TestRenderHomeBounded(cur realm, t *testing.T) {
+	for k := 0; models.Size() <= renderLimit; k++ {
+		testing.SetRealm(testing.NewUserRealm(testutils.TestAddress("bulk" + itoa(k))))
+		for i := 0; i < 20 && models.Size() <= renderLimit; i++ {
+			b := "GM1" + string([]byte{1, 8, 0, 1, 2, 8, 0, 1, 0, 1}) + string([]byte{byte(i + 100), byte(k + 1)}) + strings.Repeat("\x00", 8)
+			uploadAll(cur, "bulk", b, len(b))
+		}
+	}
+	home := Render("")
+	uassert.Equal(t, renderLimit, strings.Count(home, "](:model/"))
+	uassert.True(t, strings.Contains(home, "latest "+itoa(renderLimit)+" shown"))
+	newest := 0
+	models.ReverseIterateByOffset(0, 1, func(k string, v any) bool { newest, _ = strconv.Atoi(k); return true })
+	uassert.True(t, strings.Contains(home, "](:model/"+itoa(newest)+")"))
 }

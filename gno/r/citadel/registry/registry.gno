@@ -347,6 +347,9 @@ func toHex(s string) string {
 
 // ---- Render ----
 
+// renderLimit is the number of models the home page lists.
+const renderLimit = 50
+
 var (
 	router   = mux.NewRouter()
 	selfPath string // this realm's package path, for the replay commands in Render
@@ -366,7 +369,8 @@ func renderHome(res *mux.ResponseWriter, req *mux.Request) {
 	b.WriteString("# Citadel model registry\n\n")
 	b.WriteString("Hash-pinned GM1 models. Every model here runs on-chain for any realm, and every result can be replayed with a free `vm/qeval` query.\n\n")
 	b.WriteString("| ID | Name | Shape | Bytes | SHA-256 | Uploader | Height |\n|---|---|---|---|---|---|---|\n")
-	models.Iterate("", "", func(k string, v any) bool {
+	// newest first, at most renderLimit rows: the page cost stays bounded
+	models.ReverseIterateByOffset(0, renderLimit, func(k string, v any) bool {
 		e := v.(*entry)
 		id, _ := strconv.Atoi(k)
 		b.WriteString("| [" + strconv.Itoa(id) + "](:model/" + strconv.Itoa(id) + ") | " + sanitize.TableCell(e.name) +
@@ -374,14 +378,18 @@ func renderHome(res *mux.ResponseWriter, req *mux.Request) {
 			e.uploader.String() + " | " + strconv.FormatInt(e.height, 10) + " |\n")
 		return false
 	})
-	b.WriteString("\n" + strconv.Itoa(models.Size()) + " model(s).\n\n")
+	b.WriteString("\n" + strconv.Itoa(models.Size()) + " model(s)")
+	if models.Size() > renderLimit {
+		b.WriteString(", the latest " + strconv.Itoa(renderLimit) + " shown; open any model at `:model/<id>`")
+	}
+	b.WriteString(".\n\n")
 	b.WriteString("Upload your own: `Begin(name, totalBytes, sha256)`, then `Append(uploadID, chunk)` as many times as needed, then `Finish(uploadID)`. Finish checks the hash and validates the model.\n")
 	res.Write(b.String())
 }
 
 func renderModel(res *mux.ResponseWriter, req *mux.Request) {
 	id, err := strconv.Atoi(req.GetVar("id"))
-	if err != nil || !Exists(id) {
+	if err != nil || strconv.Itoa(id) != req.GetVar("id") || !Exists(id) {
 		res.Write("# Model not found\n")
 		return
 	}
