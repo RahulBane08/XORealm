@@ -170,6 +170,31 @@ def main(out, seed, n):
         parts.append("\t})\n}\n\n")
         k = max(i for i, x in enumerate(parts) if "@@N@@" in x)
         parts[k] = parts[k].replace("@@N@@", str(st["inputs"] - batch_start))
+    # valid models at the upper limits: 16 layers, input width MaxWidth (4096),
+    # and a model within 5 KB of MaxBytes (262,144)
+    lim_rng = random.Random(seed + 1)
+    limits = []
+    w = 5
+    deep = [(w, 0, [(thr(lim_rng, w), lim_rng.getrandbits(64)) for _ in range(w)]) for _ in range(15)]
+    deep.append((w, 1, [(thr(lim_rng, w), lim_rng.getrandbits(64)) for _ in range(3)]))
+    limits.append((w, deep))
+    limits.append((4096, [(4096, 1, [(thr(lim_rng, 4096), lim_rng.getrandbits(4096)) for _ in range(3)])]))
+    big = [(4096, 0, [(2048 + lim_rng.randint(-40, 40), lim_rng.getrandbits(4096)) for _ in range(500)]),
+           (500, 1, [(thr(lim_rng, 500), lim_rng.getrandbits(512)) for _ in range(2)])]
+    limits.append((4096, big))
+    parts.append("func TestDiffLimits(t *testing.T) {\n\tdCheck(t, %d, []dCase{\n" % (2 * len(limits)))
+    for nin, layers in limits:
+        model = gm1ref.encode(nin, layers)
+        assert len(model) <= gm1ref.MAX_BYTES and len(layers) <= gm1ref.MAX_LAYERS
+        nb = (nin + 7) // 8
+        cases = []
+        for inp in (bytes(nb), lim_rng.randbytes(nb)):
+            sc, best = ref(nin, layers, inp)
+            assert gm1ref.evaluate(model, inp) == (sc, best)
+            cases.append("{%s, %d, []int{%s}}" % (lit(inp), best, ",".join(map(str, sc))))
+        st["limit_model_bytes"] = st.get("limit_model_bytes", []) + [len(model)]
+        parts.append("\t\t{%s, []dIn{%s}},\n" % (lit(model), ", ".join(cases)))
+    parts.append("\t})\n}\n")
     with open(out, "w") as f:
         f.write("".join(parts))
     print(st)
