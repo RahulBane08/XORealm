@@ -147,6 +147,34 @@ def main(argv):
                         runs.append([y, x, n, row[x]])
                     x += n
             vec.append({"w": len(big[0]), "h": len(big), "runs": runs, "hex": encode(big).hex()})
+        # synthetic lopsided shapes: ink mass far from the box centre, so the
+        # centre-of-mass shift is negative and fractional (floor vs trunc differ)
+        shapes = []
+        for k in range(6):
+            g = [[0] * 120 for _ in range(120)]
+            for y in range(10, 110):
+                for x in range(10, 10 + 6 + 3 * k):  # heavy left bar
+                    g[y][x] = 255
+            for x in range(10, 110):
+                for y in range(10, 14 + k):  # thin top bar
+                    g[y][x] = 200
+            shapes.append(g)
+            shapes.append([row[::-1] for row in g[::-1]])  # mirrored: heavy right/bottom
+        g = [row[:] for row in shapes[0]]
+        g[115][115] = INK  # a faint pixel of exactly INK extends the box
+        shapes.append(g)
+        for big in shapes:
+            runs = []
+            for y, row in enumerate(big):
+                x = 0
+                while x < len(row):
+                    n = 1
+                    while x + n < len(row) and row[x + n] == row[x]:
+                        n += 1
+                    if row[x]:
+                        runs.append([y, x, n, row[x]])
+                    x += n
+            vec.append({"w": len(big[0]), "h": len(big), "runs": runs, "hex": encode(big).hex()})
         vec.append({"w": 280, "h": 280, "runs": [], "hex": bytes(98).hex()})
         json.dump({"vectors": vec}, open(argv[2], "w"), separators=(",", ":"))
         print("wrote", len(vec), "vectors")
