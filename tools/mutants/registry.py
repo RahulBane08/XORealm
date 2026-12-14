@@ -14,4 +14,5 @@ MUTANTS = [
     ("min size 6", "registry.gno", "if totalBytes < 7 ||", "if totalBytes < 6 ||", None),
     ("Verify always true", "registry.gno", "return gm.Hash(v.(string)) == e.sha", "return gm.Hash(v.(string)) == e.sha || true", None),
     ("empty chunk allowed", "registry.gno", "if len(chunk) == 0 {", "if false && len(chunk) == 0 {", None),
+    ("model cap ignores open uploads", "registry.gno", "if count(&perOwner, c)+count(&open, c) >= MaxModelsPerUploader {", "if count(&perOwner, c) >= MaxModelsPerUploader {", None),
 ]

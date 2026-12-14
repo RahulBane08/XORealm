@@ -92,8 +92,13 @@ func TestFinishRejects(cur realm, t *testing.T) {
 
 	// incomplete
 	Cancel(cross(cur), up)
+	uassert.PanicsWithMessage(t, cur, "registry: unknown upload", func() { UploadStatus(up) })
 	up = Begin(cross(cur), "short", len(w), gm.Hash(w)+"")
 	Append(cross(cur), up, []byte(w[:10]))
+	got, total, who := UploadStatus(up)
+	uassert.Equal(t, 10, got)
+	uassert.Equal(t, len(w), total)
+	uassert.Equal(t, alice.String(), who)
 	uassert.AbortsWithMessage(t, cur, "registry: upload incomplete", func() { Finish(cross(cur), up) })
 	uassert.AbortsWithMessage(t, cur, "registry: upload exceeds declared size", func() { Append(cross(cur), up, []byte(w)) })
 	uassert.AbortsWithMessage(t, cur, "registry: empty chunk", func() { Append(cross(cur), up, []byte{}) })
@@ -168,4 +173,17 @@ func TestVerifyDetectsChangedBytes(cur realm, t *testing.T) {
 	uassert.False(t, Verify(id))
 	raws.Set(k, orig)
 	uassert.True(t, Verify(id))
+}
+
+// TestModelCapCountsOpenUploads: finished models plus open uploads never
+// exceed MaxModelsPerUploader.
+func TestModelCapCountsOpenUploads(cur realm, t *testing.T) {
+	testing.SetRealm(testing.NewUserRealm(testutils.TestAddress("dave")))
+	for i := 0; i < MaxModelsPerUploader-1; i++ {
+		// distinct valid 8-1 models: the threshold differs
+		b := "GM1" + string([]byte{1, 8, 0, 1, 2, 8, 0, 1, 0, 1}) + string([]byte{byte(i + 1), 0}) + strings.Repeat("\x00", 8)
+		uploadAll(cur, "cap", b, len(b))
+	}
+	Begin(cross(cur), "last", 100, strings.Repeat("ef", 32))
+	uassert.AbortsWithMessage(t, cur, "registry: too many models", func() { Begin(cross(cur), "over", 100, strings.Repeat("ee", 32)) })
 }

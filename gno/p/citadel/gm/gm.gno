@@ -44,9 +44,11 @@ const (
 	version  = 1
 )
 
-// slicePerGroup: a hidden layer takes the bit-sliced path when it has more
-// than slicePerGroup neurons per 64-neuron group. Measured with gno test: the
-// crossover between the two paths is at about 34-35 neurons per group.
+// slicePerGroup: a hidden layer takes the bit-sliced path when
+// nOut > slicePerGroup * groups, where groups = ceil(nOut/64), that is, more
+// than slicePerGroup neurons per 64-neuron group on average. Measured with
+// gno test: the crossover between the two paths is about 34-35 neurons per
+// group. The choice changes gas only, never results.
 const slicePerGroup = 34
 
 // hdr is the number of header words per layer in Model.data:

@@ -33,7 +33,7 @@ const (
 	MaxNameLen = 64
 	// MaxOpenUploads is the number of unfinished uploads one address may hold.
 	MaxOpenUploads = 2
-	// MaxModelsPerUploader is the number of finished models one address may register.
+	// MaxModelsPerUploader bounds the finished models plus open uploads of one address.
 	MaxModelsPerUploader = 32
 )
 
@@ -121,7 +121,8 @@ func validSha(s string) bool {
 // Panics: "registry: bad name", "registry: bad size", "registry: bad sha256",
 // "registry: model already registered" (a finished model has this hash),
 // "registry: too many open uploads" (MaxOpenUploads),
-// "registry: too many models" (MaxModelsPerUploader).
+// "registry: too many models" (finished plus open uploads would exceed
+// MaxModelsPerUploader).
 func Begin(cur realm, name string, totalBytes int, sha256hex string) int {
 	caller := cur.Previous().Address()
 	if !validName(name) {
@@ -140,7 +141,7 @@ func Begin(cur realm, name string, totalBytes int, sha256hex string) int {
 	if count(&open, c) >= MaxOpenUploads {
 		panic("registry: too many open uploads")
 	}
-	if count(&perOwner, c) >= MaxModelsPerUploader {
+	if count(&perOwner, c)+count(&open, c) >= MaxModelsPerUploader {
 		panic("registry: too many models")
 	}
 	id := int(ids.Next())
@@ -229,6 +230,18 @@ func Cancel(cur realm, uploadID int) {
 	c := caller.String()
 	open.Set(c, count(&open, c)-1)
 	chain.Emit("UploadCancel", "upload", strconv.Itoa(uploadID))
+}
+
+// UploadStatus returns an unfinished upload's received and declared byte
+// counts and its uploader, so an interrupted upload can resume. Panics:
+// "registry: unknown upload".
+func UploadStatus(uploadID int) (received, total int, uploader string) {
+	v := uploads.Get(key(uploadID))
+	if v == nil {
+		panic("registry: unknown upload")
+	}
+	u := v.(*upload)
+	return len(u.buf), u.total, u.uploader.String()
 }
 
 // get returns the finished model with this ID. Panics: "registry: unknown model".
