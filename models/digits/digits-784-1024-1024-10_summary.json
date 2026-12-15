@@ -1,0 +1,14 @@
+{
+ "name": "digits-aug-784-1024-1024-10",
+ "sizes": [
+  784,
+  1024,
+  1024,
+  10
+ ],
+ "epochs": 25,
+ "train_seconds": 539.4,
+ "train_images": 240000,
+ "gm1_bytes": 242989,
+ "sha256": "2a337252f7eea86c151d0939e34e8ca1294cc7057f2ec4ec5df94b413732f732"
+}

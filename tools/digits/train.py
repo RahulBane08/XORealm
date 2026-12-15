@@ -2,6 +2,7 @@
 
   uv run -q --with numpy --with torch python3 -I tools/digits/train.py train   # both models
   uv run -q --with numpy --with torch python3 -I tools/digits/train.py eval    # baseline + new models, 3 sets
+  ... train.py train 784-1024-1024-10                                          # one chosen shape
 Recipe = spike/digits/train.py (sign STE BNN, Adam 3e-3, cosine, batch 128), fold() to integer thresholds.
 """
 import gzip, hashlib, json, os, struct, sys, time
@@ -237,4 +238,6 @@ def cmd_eval():
 
 
 if __name__ == '__main__':
+    if len(sys.argv) > 2:  # e.g. `train 784-1024-1024-10`: train/eval just these shapes
+        MODELS = {'digits-aug-' + a: [int(v) for v in a.split('-')] for a in sys.argv[2:]}
     {'train': cmd_train, 'eval': cmd_eval}[sys.argv[1]]()
