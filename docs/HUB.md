@@ -47,3 +47,28 @@ scores, class := hub.Use(cross(cur), id, inputHex, maxFee) // or hub.EvalHexScor
 Decided after Codex round 1: OriginSend for direct calls + deposited credit for realm calls (a bare transfer earns nothing); listing stays editable, sha and supersedes never change.
 
 Codex review T8 fixes: bounded SelfTest (negative start, huge n), ByTag offset cap, settled credit removed, size checks before work. Apps on the hub fall back to the free read when a model has a fee (its original uploader sets it), so a fee can never stall them.
+
+## Benchmarks (15 Dec)
+
+Anyone posts a shared test set for a tag; anyone scores any model of that tag against it on-chain; the hub renders a leaderboard. This is the "prove" step of the model lifecycle: a protocol picking a model for its guard compares candidates on the same cases, on-chain, instead of trusting each creator's own tests.
+
+```go
+PostBenchmark(cur, tag, title string, inBytes, classes int) int  // anyone; at most 16 per address
+AddBenchCase(cur, bid int, inputHex string, expected int)        // creator only, before Seal; at most 64 cases
+Seal(cur, bid int)                                               // creator only; needs >= 1 case; never undone
+Score(cur, bid, mid, n int) (passed, ran, total int, done bool)  // anyone; runs the next n cases (1..64)
+Benchmark(bid) (tag, title, creator string, inBytes, classes, cases int, sealed bool)
+BenchCase(bid, i) (inputHex string, expected int)
+BenchScore(bid, mid) (passed, ran, total int, done bool)
+Leaderboard(bid, limit int) []int                                // finished runs, best to worst, limit 1..100
+```
+Render: `:benchmarks` (latest 50) and `:bench/<id>` (leaderboard: rank, model, passed/total, accuracy, finish height).
+
+Rules:
+- **Sealed means frozen.** Only a sealed benchmark scores, and nothing changes it afterwards (not even its creator), so a score cannot be moved after the fact.
+- **Matching.** The model's listing tag must equal the benchmark's tag, and its input size and class count must match (`hub: tag mismatch`, `hub: shape mismatch`).
+- **Batches.** `Score` keeps progress per (benchmark, model), so a big model is scored over several transactions with bounded gas each. A finished run cannot be re-run (`hub: already scored`); the result is deterministic anyway.
+- **Ranking.** More cases passed, then the earlier finish height, then the lower model ID. Unfinished runs are not ranked. At most 100 models per benchmark (`hub: leaderboard full`).
+- **Public cases.** Anyone can read the cases, so a model can be trained on them: a score is evidence on known data, not a held-out result. A held-out benchmark (commit to the cases, reveal after scoring) is not built.
+
+Verification (15 Dec): 6 tests on purpose-built 3-class models whose class is fixed by their thresholds, so each model's pass count is known in advance (leaderboard order, ties by height and ID, unfinished runs, cross-benchmark isolation). `tools/mutate.py hub`: 104/104 mutants RED (51 for benchmarks). Score gas per case is one model eval (see GAS.md); not re-measured for benchmarks.

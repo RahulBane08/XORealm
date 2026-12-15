@@ -366,9 +366,12 @@ func init(cur realm) {
 	router.HandleFunc("", renderHome)
 	router.HandleFunc("model/{id}", renderModel)
 	router.HandleFunc("tag/{tag}", renderTag)
+	router.HandleFunc("benchmarks", renderBenchList)
+	router.HandleFunc("bench/{id}", renderBench)
 }
 
-// Render returns the hub home page (""), one tag ("tag/<tag>") or one model's page ("model/<id>").
+// Render returns the hub home page (""), one tag ("tag/<tag>"), one model's page ("model/<id>"),
+// the benchmark list ("benchmarks") or one benchmark with its leaderboard ("bench/<id>").
 func Render(path string) string { return router.Render(path) }
 
 func link(id int) string {
@@ -408,6 +411,7 @@ func renderHome(res *mux.ResponseWriter, req *mux.Request) {
 	}
 	b.WriteString(".\n\n")
 	b.WriteString("Publish your own: `Begin(name, totalBytes, sha256)`, then `Append(uploadID, chunk)` as many times as needed, then `Finish(uploadID)` (checks the hash and validates the model). Then `SetListing`, `AddTest` and optionally `SetFee`.\n")
+	b.WriteString("\nCompare models on a shared test set: [benchmarks](" + strings.TrimPrefix(selfPath, "gno.land") + ":benchmarks).\n")
 	res.Write(b.String())
 }
 
