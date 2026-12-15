@@ -116,6 +116,20 @@ def call(log, key, pkg, fn, args=(), gas=10_000_000, send="", max_deposit="10000
     return r
 
 
+def send(log, key, to, amount_ugnot, gas=1_000_000):
+    """Send ugnot from keyring key `key` to address `to`."""
+    chain_id, remote = net()
+    cmd = [GNOKEY, "maketx", "send", "-send", "%dugnot" % amount_ugnot, "-to", to,
+           "-gas-wanted", str(gas), "-gas-fee", "%dugnot" % (gas // 1000 + 1),
+           "-broadcast", "-chainid", chain_id, "-remote", remote, "-insecure-password-stdin", key]
+    out = _run(cmd)
+    r = _parse(out)
+    r.update(fn="send", to=to, amount=amount_ugnot)
+    log.write("### send %s %d\n%s\n%s\n" % (to, amount_ugnot, out.strip(), json.dumps(r)))
+    log.flush()
+    return r
+
+
 def addpkg(log, key, pkgpath, pkgdir, gas=50_000_000, max_deposit="100000000ugnot"):
     chain_id, remote = net()
     cmd = [GNOKEY, "maketx", "addpkg", "-pkgpath", pkgpath, "-pkgdir", pkgdir,

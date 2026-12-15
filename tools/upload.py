@@ -76,7 +76,11 @@ def main(path, name, key="citadel-deployer", chunk=16384):
         got = ints(r["data"])[0]
         print("Append: %d/%d bytes (gas %s, tx %s)" % (got, len(b), r.get("gas_used"), r.get("tx")))
 
-    r = chain.call(log, key, reg, "Finish", [up], gas=2_500_000_000)
+    # Finish stores the parsed model: a 243 KB net needs a 121.6 GNOT deposit
+    # (1,215,601 bytes at 100 ugnot/B on Onyx, 15 Dec), over the default 100 GNOT cap.
+    # The cap is a ceiling; only the storage actually used is charged.
+    r = chain.call(log, key, reg, "Finish", [up], gas=2_500_000_000,
+                   max_deposit=os.environ.get("UPLOAD_MAX_DEPOSIT", "300000000ugnot"))
     if not r["ok"]:
         sys.exit("Finish failed: %s" % r.get("error"))
     mid = ints(r["data"])[0]

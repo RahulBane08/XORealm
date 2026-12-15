@@ -15,12 +15,17 @@ recipients: the rec1 and rec2 test addresses):
   7. replay both receipts with free qeval queries (vault.Replay, hub.Eval)
   8. tic-tac-toe: one full game (X takes the lowest empty cell), every AI move
      replayed with a free qeval; then the hub's usage counts
+  9. benchmark: post 8 tic-tac-toe positions that have a single minimax-optimal
+     move, seal, score the tic-tac-toe model from another account, leaderboard
+ 10. lending (guard v2): supply, collateral, an ordinary borrow (ALLOW), a 30%
+     simulated crash trips the breaker, a borrow is refused and its receipt
+     says why, the council resumes, a borrow passes, repay
 
 Amounts for steps 5 and 6 are chosen with the free Preview query before sending,
 and the chosen amounts are printed: the script shows real decisions on real state;
 it picks which payments to make.
 
-Writes build/evidence-<net>-hub.json (tx hashes, gas, heights, query results) and a
+Writes build/evidence-<net>-hub.json (build/evidence-<net>-<prefix>.json with XOREALM_PREFIX) (tx hashes, gas, heights, query results) and a
 log in build/logs/scenario-<net>.log.
 """
 import base64
@@ -91,7 +96,7 @@ def main():
 
     # 2. digits: record + replay
     g = json.load(open(os.path.join(ROOT, "models/digits/digits-784-1024-1024-10_golden.json")))["vectors"][0]
-    r = must(chain.call(log, "citadel-deployer", dig, "Record", [g["input_hex"]], gas=60_000_000), "digits.Record")
+    r = must(chain.call(log, "citadel-deployer", dig, "Record", [g["input_hex"]], gas=300_000_000), "digits.Record")  # 1024-1024 net: ~127M in gno test
     n = ints(r["data"])[0]
     step("digits.Record (label %d)" % g["label"], r)
     replay = q('%s.Classify("%s")' % (dig, g["input_hex"]))
@@ -171,8 +176,47 @@ def main():
     for nm, mid in ids.items():
         step("qeval hub.Uses(%s)" % nm, result=" ".join(q("%s.Uses(%d)" % (reg, mid)).split()))
 
+    # 9. benchmark: a shared test set scored on-chain. Cases are positions with one
+    # minimax-optimal move, so the expected class does not come from the model.
+    lend = chain.realm("lending")
+    vecs = [v for v in json.load(open(os.path.join(ROOT, "models/tictactoe/golden.json")))["vectors"]
+            if len(v["optimal"]) == 1][:8]
+    r = must(chain.call(log, "citadel-deployer", reg, "PostBenchmark",
+                        ["game", "Tic-tac-toe: the only optimal move", 3, 9], gas=30_000_000), "hub.PostBenchmark")
+    bid = ints(r["data"])[0]
+    step("hub.PostBenchmark (game, %d cases)" % len(vecs), r, bench=bid)
+    for v in vecs:
+        must(chain.call(log, "citadel-deployer", reg, "AddBenchCase", [bid, v["in"], v["optimal"][0]], gas=30_000_000), "hub.AddBenchCase")
+    step("hub.Seal", must(chain.call(log, "citadel-deployer", reg, "Seal", [bid], gas=30_000_000), "hub.Seal"))
+    r = must(chain.call(log, "citadel-owner", reg, "Score", [bid, ttt_id, len(vecs)], gas=200_000_000), "hub.Score")
+    step("hub.Score(tictactoe) by another account", r, result=" ".join(r.get("data", "").split()))
+    step("qeval hub.Leaderboard", result=" ".join(q("%s.Leaderboard(%d, 10)" % (reg, bid)).split()))
+
+    # 10. lending demo on guard v2: a crash trips the breaker and the receipt says so
+    step("lending.Supply 20 GNOT (council)", must(chain.call(log, "citadel-deployer", lend, "Supply", [], gas=30_000_000, send="%dugnot" % (20 * GNOT)), "lending.Supply"))
+    must(chain.call(log, "citadel-owner", lend, "Faucet", [1000], gas=30_000_000), "lending.Faucet")
+    step("lending.PostCollateral 1000 XDEMO", must(chain.call(log, "citadel-owner", lend, "PostCollateral", [1000], gas=30_000_000), "lending.PostCollateral"))
+    receipts = {}
+    for label, g in (("ordinary borrow", 2), ):
+        r = must(chain.call(log, "citadel-owner", lend, "Borrow", [g * GNOT], gas=60_000_000), "lending.Borrow")
+        receipts[label] = ints(r["data"])[0]
+        step("lending.Borrow %d GNOT" % g, r, verdict=re.findall(r'"(\w+)"', r["data"])[0])
+    step("lending.SimCrash 30% (council)", must(chain.call(log, "citadel-deployer", lend, "SimCrash", [3000], gas=30_000_000), "lending.SimCrash"))
+    step("qeval lending.Pool after the crash", result=" ".join(q("%s.Pool()" % lend).split()))
+    r = must(chain.call(log, "citadel-owner", lend, "Borrow", [GNOT], gas=60_000_000), "lending.Borrow while paused")
+    n = ints(r["data"])[0]
+    step("lending.Borrow 1 GNOT while paused", r, verdict=re.findall(r'"(\w+)"', r["data"])[0])
+    step("qeval lending.Receipt (why refused)", result=" ".join(q("%s.Receipt(%d)" % (lend, n)).split()))
+    step("lending.Resume (council)", must(chain.call(log, "citadel-deployer", lend, "Resume", [], gas=30_000_000), "lending.Resume"))
+    r = must(chain.call(log, "citadel-owner", lend, "Borrow", [GNOT], gas=60_000_000), "lending.Borrow after resume")
+    step("lending.Borrow 1 GNOT after resume", r, verdict=re.findall(r'"(\w+)"', r["data"])[0])
+    step("lending.Repay 3 GNOT", must(chain.call(log, "citadel-owner", lend, "Repay", [], gas=30_000_000, send="%dugnot" % (3 * GNOT)), "lending.Repay"))
+    step("qeval lending.Pool at the end", result=" ".join(q("%s.Pool()" % lend).split()))
+
     ev["finished"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    out = os.path.join(ROOT, "build", "evidence-%s-hub.json" % ev["net"])
+    tag = ev["net"] + ("-" + chain.PREFIX if chain.PREFIX else "-hub")
+    ev["prefix"] = chain.PREFIX
+    out = os.path.join(ROOT, "build", "evidence-%s.json" % tag)
     json.dump(ev, open(out, "w"), indent=1)
     print("evidence:", out)
 

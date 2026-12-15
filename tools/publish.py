@@ -41,7 +41,7 @@ MODELS = {
         title="Handwritten digit reader (784-1024-1024-10)", tag="vision",
         desc="Reads a 28x28 black-and-white digit. MNIST test accuracy 98.34%. Used by the XORealm digits app.",
         infmt="784 bits, 98 bytes hex, row-major, LSB-first, 1 = ink", labels="0,1,2,3,4,5,6,7,8,9",
-        test_gas=150_000_000),
+        test_gas=250_000_000),  # one AddTest of the 1024-1024 net used 157.7M on Onyx (15 Dec)
 }
 
 
@@ -66,7 +66,7 @@ def publish(label, m, log, key="citadel-deployer"):
         sys.exit("Listing query failed: %s" % err)
     if d.split("\n")[0].strip() in ('( string)', '("" string)'):
         r = chain.call(log, key, hub, "SetListing",
-                       [mid, m["title"], m["tag"], m["desc"], m["infmt"], m["labels"], LICENSE, 0], gas=20_000_000)
+                       [mid, m["title"], m["tag"], m["desc"], m["infmt"], m["labels"], LICENSE, 0], gas=60_000_000)  # 34.4M for digits-1024
         print("SetListing:", "ok" if r["ok"] else r.get("error"), r.get("tx"))
     d, _ = chain.qeval("%s.Tests(%d)" % (hub, mid))
     have = ints(d)[0]
