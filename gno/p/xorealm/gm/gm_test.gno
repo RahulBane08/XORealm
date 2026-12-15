@@ -216,3 +216,85 @@ func TestTieFirstIndex(t *testing.T) {
 		t.Fatalf("got %v class %d, want [3 4 4] class 1", s, c)
 	}
 }
+
+// TestSlicedPartialGroup: hidden layers on the bit-sliced path whose last
+// 64-neuron group is partial (100 = 64+36, 200 = 3*64+8) must match a plain
+// per-neuron reference: fire when matches >= thr; score = matches - thr.
+func TestSlicedPartialGroup(t *testing.T) {
+	seed := uint64(0x9e3779b97f4a7c15)
+	rnd := func() uint64 {
+		seed ^= seed << 13
+		seed ^= seed >> 7
+		seed ^= seed << 17
+		return seed
+	}
+	mk := func(nIn, nOut, mode, lo, hi int) tLayer {
+		words := (nIn + 63) / 64
+		L := tLayer{typ: 2, nIn: nIn, nOut: nOut, mode: mode, thr: make([]int, nOut), w: make([]uint64, nOut*words)}
+		for j := 0; j < nOut; j++ {
+			L.thr[j] = lo + int(rnd()%uint64(hi-lo+1))
+			for k := 0; k < words; k++ {
+				L.w[j*words+k] = rnd()
+			}
+		}
+		return L
+	}
+	bit := func(v []uint64, i int) uint64 { return (v[i/64] >> uint(i%64)) & 1 }
+	matches := func(L tLayer, j int, x []uint64) int {
+		words := (L.nIn + 63) / 64
+		c := 0
+		for i := 0; i < L.nIn; i++ {
+			if bit(L.w[j*words:(j+1)*words], i) == bit(x, i) {
+				c++
+			}
+		}
+		return c
+	}
+	for _, hid := range []int{100, 200} {
+		if hid <= slicePerGroup*((hid+63)/64) {
+			t.Fatalf("hidden %d would not take the sliced path", hid)
+		}
+		L1 := mk(130, hid, 0, 55, 75)
+		L2 := mk(hid, 5, 1, 0, 20)
+		m := Parse(encode(130, []tLayer{L1, L2}))
+		fired := 0
+		for trial := 0; trial < 40; trial++ {
+			in := make([]byte, 17)
+			x := make([]uint64, 3)
+			for i := range in {
+				in[i] = byte(rnd())
+			}
+			for i := 0; i < 130; i++ {
+				if (in[i/8]>>uint(i%8))&1 == 1 {
+					x[i/64] |= uint64(1) << uint(i%64)
+				}
+			}
+			y := make([]uint64, (hid+63)/64)
+			for j := 0; j < hid; j++ {
+				if matches(L1, j, x) >= L1.thr[j] {
+					y[j/64] |= uint64(1) << uint(j%64)
+					if j >= hid-hid%64 {
+						fired++
+					}
+				}
+			}
+			best, bs := 0, 0
+			s, c := m.Eval(string(in))
+			for j := 0; j < 5; j++ {
+				want := matches(L2, j, y) - L2.thr[j]
+				if s[j] != want {
+					t.Fatalf("hidden %d trial %d score %d: got %d want %d", hid, trial, j, s[j], want)
+				}
+				if j == 0 || want > bs {
+					best, bs = j, want
+				}
+			}
+			if c != best {
+				t.Fatalf("hidden %d trial %d: class %d want %d", hid, trial, c, best)
+			}
+		}
+		if fired == 0 {
+			t.Fatalf("hidden %d: no neuron in the partial group ever fired", hid)
+		}
+	}
+}

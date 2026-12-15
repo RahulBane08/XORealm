@@ -22,6 +22,8 @@ MUTANTS = [
     ("no zero-size check", "gm.gno", "if ln == 0 || lo == 0 || ln > MaxWidth", "if ln > MaxWidth", None),
     ("no mode-1-last check", "gm.gno", "if mode == 1 && li != nl-1 {", "if false && mode == 1 && li != nl-1 {", None),
     ("no trailing check", "gm.gno", "if p != len(b) {", "if false && p != len(b) {", None),
+    ("transpose64 mask shift", "gm.gno", "m ^= m << uint(j>>1)", "m ^= m << uint(j)", None),
+    ("partial group reads past lo", "gm.gno", "if j := g*64 + r; j < lo {", "if j := g*64 + r; j <= lo {", None),
     ("no size cap", "gm.gno", "if len(b) > MaxBytes {", "if false && len(b) > MaxBytes {", None),
 ]
 

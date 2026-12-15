@@ -251,17 +251,21 @@ func Parse(b string) *Model {
 		d[h+4], d[h+5], d[h+6] = 1, uint64(groups), uint64(nb)
 		cols := make([]uint64, groups*words*64)
 		u := make([]uint64, groups*nb)
-		for j := 0; j < lo; j++ {
-			g, lane := j/64, uint64(1)<<uint(j%64)
+		var a [64]uint64
+		for g := 0; g < groups; g++ {
 			for k := 0; k < words; k++ {
-				v := wz[j*words+k]
-				base := (g*words + k) * 64
-				for i := 0; i < 64; i++ {
-					if (v>>uint(i))&1 == 1 {
-						cols[base+i] |= lane
+				for r := 0; r < 64; r++ {
+					a[r] = 0
+					if j := g*64 + r; j < lo {
+						a[r] = wz[j*words+k]
 					}
 				}
+				transpose64(&a)
+				copy(cols[(g*words+k)*64:], a[:])
 			}
+		}
+		for j := 0; j < lo; j++ {
+			g, lane := j/64, uint64(1)<<uint(j%64)
 			for bb := 0; bb < nb; bb++ {
 				if (ut[j]>>uint(bb))&1 == 1 {
 					u[g*nb+bb] |= lane
@@ -523,4 +527,18 @@ func slicedLayer(d []uint64, h int, x []uint64) []uint64 {
 		y[g] = lt
 	}
 	return y
+}
+
+// transpose64 transposes a 64x64 bit matrix in place: afterwards bit j of
+// a[i] is what bit i of a[j] was (Hacker's Delight 7-3, LSB-first).
+func transpose64(a *[64]uint64) {
+	m := uint64(0x00000000FFFFFFFF)
+	for j := 32; j != 0; j >>= 1 {
+		for k := 0; k < 64; k = (k + j + 1) &^ j {
+			t := ((a[k] >> uint(j)) ^ a[k+j]) & m
+			a[k] ^= t << uint(j)
+			a[k+j] ^= t
+		}
+		m ^= m << uint(j>>1)
+	}
 }
