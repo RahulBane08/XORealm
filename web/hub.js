@@ -7,13 +7,20 @@ const TTT_SHA = "9f481f4914b14e93501f674327fc148f299e220737d54e56506197fe2d5514d
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const realm = (name) => `${$("base").value.replace(/\/$/, "")}/${name}`;
 
+// chainError turns a VM panic log into its one-line reason.
+function chainError(log) {
+  const m = /VM panic: ([^\n]*?)(?:\s+Stacktrace|\n|$)/.exec(log || "") || /panic: ([^\n]*?)(?:\s+Stacktrace|\n|$)/.exec(log || "");
+  const why = m ? m[1].trim() : String(log || "unknown error").slice(0, 160);
+  const plain = { "vault: bad amount/balance": "That amount is zero, or more than the vault holds." };
+  return plain[why] || why;
+}
 async function qeval(expr) {
   const body = { jsonrpc: "2.0", id: 1, method: "abci_query", params: { path: "vm/qeval", data: btoa(expr) } };
   const res = await fetch($("net").value, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const j = await res.json();
   const rb = j.result?.response?.ResponseBase;
   if (!rb) throw new Error(j.error?.message || "no response");
-  if (rb.Error) throw new Error(rb.Log || JSON.stringify(rb.Error));
+  if (rb.Error) throw new Error(chainError(rb.Log || JSON.stringify(rb.Error)));
   return atob(rb.Data || "");
 }
 // values parses a qeval answer like `("a" string)\n(3 int)` into ["a", "3"].

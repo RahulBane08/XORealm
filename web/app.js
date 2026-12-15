@@ -96,6 +96,13 @@ function setStatus(msg, err) {
   $("status").className = "status" + (err ? " err" : "");
 }
 
+// chainError turns a VM panic log into its one-line reason.
+function chainError(log) {
+  const m = /VM panic: ([^\n]*?)(?:\s+Stacktrace|\n|$)/.exec(log || "") || /panic: ([^\n]*?)(?:\s+Stacktrace|\n|$)/.exec(log || "");
+  const why = m ? m[1].trim() : String(log || "unknown error").slice(0, 160);
+  const plain = { "vault: bad amount/balance": "That amount is zero, or more than the vault holds." };
+  return plain[why] || why;
+}
 async function qeval(expr) {
   const body = { jsonrpc: "2.0", id: 1, method: "abci_query",
     params: { path: "vm/qeval", data: btoa(expr) } };
@@ -104,7 +111,7 @@ async function qeval(expr) {
   const j = await res.json();
   const rb = j.result?.response?.ResponseBase;
   if (!rb) throw new Error(j.error?.message || "no response");
-  if (rb.Error) throw new Error(rb.Log || JSON.stringify(rb.Error));
+  if (rb.Error) throw new Error(chainError(rb.Log || JSON.stringify(rb.Error)));
   return atob(rb.Data || "");
 }
 
