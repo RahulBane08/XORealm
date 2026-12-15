@@ -181,7 +181,7 @@ async function loadLend() {
       let r;
       try { r = values(await qeval(`${lend}.Receipt(${n})`)); } catch (e) { break; }
       const [verdict, outcome, reason, model] = r;
-      rows.push(`<tr><td>${n}</td><td><span class="tag">${esc(verdict)}</span></td><td>${esc(outcome)}</td><td>${esc(reason)}</td><td>${model === "0" ? "rules only" : "hub model " + esc(model)}</td></tr>`);
+      rows.push(`<tr><td>${n}</td><td><span class="verdict ${esc(verdict)}">${esc(verdict)}</span></td><td>${esc(outcome)}</td><td>${esc(reason)}</td><td>${model === "0" ? "rules only" : "hub model " + esc(model)}</td></tr>`);
     }
     $("l-receipts").innerHTML = rows.length
       ? `<table><tr><th>#</th><th>Verdict</th><th>Outcome</th><th>Why</th><th>Model</th></tr>${rows.reverse().join("")}</table>` +

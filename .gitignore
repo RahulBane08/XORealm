@@ -21,3 +21,4 @@ gno/p/xorealm/gm/z_diff_gen_test.gno
 tools/wallet/out/
 gno/r/xorealm/apps/vault/z_sim_gen_test.gno
 tools/digits/out/
+.vercel

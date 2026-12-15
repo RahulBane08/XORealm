@@ -62,7 +62,7 @@ Mainnet links follow.
      -data 'gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v2c/hub.SelfTest(3, 0, 3)'
    ```
 3. **Play tic-tac-toe:** `NewGame()`, then `Move(game, cell)`; the AI answers in the same transaction.
-4. **Draw a digit:** open `web/index.html`, draw, press *Read it on-chain*.
+4. **Use the web app:** https://xorealm.vercel.app (Hub, lending, vault, tic-tac-toe, draw a digit; every answer is a live Onyx query). The source is `web/`.
 
 ## Guard a protocol in a few lines
 
