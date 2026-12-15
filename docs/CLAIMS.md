@@ -21,6 +21,7 @@ check it yourself.
 | The web encoder matches the Python encoder bit for bit | 26 shared vectors | `node web/test-encode.mjs` |
 | The vault's caps bound what any agent can move | each cap tested at its exact boundary; 2,565 simulated proposals with invariants checked after every step | `tools/vault_sim.py`, `vault_test.gno` |
 | The on-chain vault decisions equal the Python spec | verdict, 64 feature bits, scores and counterfactual exact on 2,565 proposals made through the realm | `python3 -I tools/vault_sim.py gno/r/xorealm/apps/vault/z_sim_gen_test.gno 1215 60 45` then `gno test` |
+| Measured on the shipped wallet net: the model holds most of a blind hijacked agent's payments to a new address, but an attacker who checks each payment with the free `Preview` gets about what the limits allow | 200 simulated vaults: blind attacker takes 19.3% of the limits-only take (mean), white-box 98.8%; harness checked with a stub always-ALLOW model (blind then takes 100%) | `python3 -I tools/attack_vault.py 1215 200` |
 | The model alerts on naive or scripted attacks that caps alone do not show (synthetic) | research harness: the base model alerted on 53% of scripted attacks, sweeps and splits 96-100% | `research-1215/reviews/claude-adversary.md` (research model, not yet re-measured on the shipped net) |
 
 ## Scope, stated plainly

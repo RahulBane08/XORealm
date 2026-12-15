@@ -42,8 +42,26 @@ lookalike addresses) go to REVIEW or BLOCK, so the owner sees them on the dashbo
   lifetime limit). This is why the limits are the guarantee and the model is triage.
 - Those attack figures come from the research models
   (`research-1215/reviews/claude-adversary.md`), not from the shipped v2 net. The shipped
-  net is trained on synthetic data (`tools/wallet/`); it has not been adversarially trained,
-  and its attack numbers have not been measured yet.
+  net is trained on synthetic data (`tools/wallet/`) and has not been adversarially trained.
+- **Measured on the shipped net (15 Dec, `tools/attack_vault.py`, seed 1215, 200 vaults).**
+  Each vault has 30 days of normal use; then a hijacked agent sends to its own new address
+  for 14 days while the owner is away. In 58 vaults the owner's limit for unconfirmed
+  recipients is 0, so the limits alone stop every such payment. In the other 142, as a share
+  of what the limits alone let through:
+
+  | Attacker | Takes anything | Mean take | Median |
+  |---|---|---|---|
+  | Blind (largest in-limit amount, no model access) | 51 of 142 vaults | 19.3% | 0% |
+  | White-box (tries amounts with the free `Preview`, sends only what gets ALLOW) | 142 of 142 | 98.8% | 100% |
+
+  The model holds most of what a blind attacker tries (mostly as REVIEW, never BLOCK in this
+  run). Against an attacker who checks each payment with `Preview` beforehand, it adds almost
+  nothing: that attacker gets about what the limits allow. (Shares above 100%, up to
+  106%, happen because the limits-only attacker is greedy, not optimal.) With the owner
+  active every day (`--owner-active`) the blind take rises to a 44.4% mean and the white-box
+  take falls to 88.1%. Seed 7 gives the same picture (blind 17.9%, white-box 98.1%).
+  **So: the limits are the security boundary. An owner who wants new recipients stopped
+  outright sets the unconfirmed-recipient limit to 0.**
 - The model and its weights are public (that is what makes decisions replayable). An
   attacker can run the model offline and choose payments it ALLOWs. The limits still bound
   the result.
