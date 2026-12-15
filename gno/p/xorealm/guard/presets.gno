@@ -12,15 +12,15 @@ const (
 	BreakerUtil     = "breaker: utilisation over the limit"
 	BreakerLiqBurst = "breaker: liquidation burst"
 
-	LendingOverCap      = "lending: over the per-borrow cap"
-	LendingNoLiquidity  = "lending: not enough liquidity"
-	LendingOverUtil     = "lending: over the utilisation limit"
-	LendingHighUtil     = "lending: high utilisation, held for review"
-	PerpsOverCap        = "perps: over the position cap"
-	PerpsLargePosition  = "perps: large position, held for review"
-	SwapsEmptyPool      = "swaps: empty pool"
-	SwapsTooLarge       = "swaps: trade too large for the pool"
-	SwapsLargeTrade     = "swaps: large trade, held for review"
+	LendingOverCap     = "lending: over the per-borrow cap"
+	LendingNoLiquidity = "lending: not enough liquidity"
+	LendingOverUtil    = "lending: over the utilisation limit"
+	LendingHighUtil    = "lending: high utilisation, held for review"
+	PerpsOverCap       = "perps: over the position cap"
+	PerpsLargePosition = "perps: large position, held for review"
+	SwapsEmptyPool     = "swaps: empty pool"
+	SwapsTooLarge      = "swaps: trade too large for the pool"
+	SwapsLargeTrade    = "swaps: large trade, held for review"
 )
 
 // overBps reports a*10000 > bps*x for a, x, bps >= 0, exactly (128-bit).
@@ -37,13 +37,15 @@ func checkBps(review, max int64) {
 }
 
 // Record adds an outflow that has already happened (or must happen) and
-// trips the breaker if the window is now over MaxOut. It never refuses.
+// trips the breaker if the window is now over MaxOut. It never refuses: a
+// time before the latest one seen is counted at the latest one.
 func (b *Breaker) Record(amount, t int64) string {
-	if amount <= 0 {
-		panic("breaker: amount must be positive")
+	checkAmount(amount)
+	if t < b.LastT {
+		t = b.LastT
 	}
 	k := b.bucket(t)
-	k.Out += amount
+	addOut(k, amount)
 	if !b.Paused && b.MaxOut > 0 && b.WindowOut(t) > b.MaxOut {
 		return b.trip(BreakerOutflow, t)
 	}
@@ -87,10 +89,10 @@ func (l *Lending) Borrow(amount, borrowed, supplied, t int64) (int, string) {
 	if amount > l.MaxBorrow {
 		return Block, LendingOverCap
 	}
-	after := borrowed + amount
-	if after > supplied {
+	if amount > supplied-borrowed {
 		return Block, LendingNoLiquidity
 	}
+	after := borrowed + amount // <= supplied: no overflow
 	if overBps(after, supplied, l.MaxUtilBps) {
 		return Block, LendingOverUtil
 	}

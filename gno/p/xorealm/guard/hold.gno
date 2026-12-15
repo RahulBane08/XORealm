@@ -9,7 +9,10 @@ package guard
 // Held amounts are still the protocol's money: a realm that pays from a
 // balance should count LiveSum against it, or approving a hold may overdraw.
 
-const MaxHolds = 64
+const (
+	MaxHolds = 64
+	MaxTTL   = int64(100 * 365 * 86400) // seconds
+)
 
 // Hold is one parked payment. Ref is the caller's own reference (for example
 // a receipt number), carried untouched.
@@ -30,7 +33,7 @@ type HoldQueue struct {
 }
 
 func NewHoldQueue(ttl int64, cap int) *HoldQueue {
-	if ttl <= 0 {
+	if ttl <= 0 || ttl > MaxTTL {
 		panic("hold: bad ttl")
 	}
 	if cap <= 0 || cap > MaxHolds {
@@ -73,8 +76,14 @@ func (q *HoldQueue) Full(t int64) bool {
 // removed. It panics when the queue is still full: check Full first and
 // refuse the payment instead.
 func (q *HoldQueue) Add(to string, amount, ref, t int64) (int64, []Hold) {
-	if amount <= 0 {
+	if amount <= 0 || amount > MaxAmount {
 		panic("hold: amount must be positive")
+	}
+	if t < 0 {
+		panic("hold: bad time")
+	}
+	if n := len(q.Items); n > 0 && t < q.Items[n-1].Created {
+		panic("hold: time went back") // keeps Items oldest first
 	}
 	gone := q.Sweep(t)
 	if len(q.Items) >= q.Cap {

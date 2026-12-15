@@ -12,7 +12,10 @@ import (
 // Delay is fixed at creation; who may propose or cancel is the realm's
 // decision.
 
-const MaxSwitchDelay = int64(10_000_000) // blocks
+const (
+	MaxSwitchDelay  = int64(10_000_000) // blocks
+	MaxSwitchHeight = int64(1) << 62    // so h+Delay cannot overflow
+)
 
 // ModelRef names a model by hub ID and sha256, so a reused ID cannot slip
 // in another model. The zero ModelRef means "no model".
@@ -78,6 +81,9 @@ func (s *Switch) emit(typ string, attrs ...string) {
 // Propose schedules m to become live at height h+Delay.
 func (s *Switch) Propose(m ModelRef, h int64) {
 	checkRef(m)
+	if h < 0 || h > MaxSwitchHeight-s.Delay {
+		panic("switch: bad height")
+	}
 	s.Apply(h)
 	if s.HasPending {
 		panic("switch: a switch is already pending")

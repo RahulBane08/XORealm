@@ -13,8 +13,11 @@ package guard
 
 const (
 	MaxBreakerSlots = 256
-	MaxPrice        = int64(1) << 42 // so (hi-lo)*10000 and MaxBreakerBps*lo fit in int64
-	MaxBreakerBps   = 100_000        // 1000%
+	// MaxBucketOut: a bucket's outflow saturates here, so a window sum
+	// (at most 256 buckets) stays far inside int64 whatever is recorded.
+	MaxBucketOut  = int64(1) << 53
+	MaxPrice      = int64(1) << 42 // so (hi-lo)*10000 and MaxBreakerBps*lo fit in int64
+	MaxBreakerBps = 100_000        // 1000%
 )
 
 const (
@@ -50,19 +53,42 @@ func NewBreaker(window, step, maxOut, maxMoveBps int64) *Breaker {
 	if step <= 0 || window < step || window%step != 0 || window/step > MaxBreakerSlots {
 		panic("breaker: bad window")
 	}
-	if maxOut < 0 || maxMoveBps < 0 || maxMoveBps > MaxBreakerBps {
+	if maxOut < 0 || maxOut > MaxBucketOut || maxMoveBps < 0 || maxMoveBps > MaxBreakerBps {
 		panic("breaker: bad limit")
 	}
 	return &Breaker{Window: window, Step: step, MaxOut: maxOut, MaxMoveBps: maxMoveBps,
 		Ring: make([]BreakerBucket, window/step)}
 }
 
-// bucket returns the bucket for time t, clearing it if it held an older slot.
-func (b *Breaker) bucket(t int64) *BreakerBucket {
+// clock checks that time does not go back and records t.
+func (b *Breaker) clock(t int64) {
 	if t < b.LastT {
 		panic("breaker: time went back")
 	}
 	b.LastT = t
+}
+
+func checkAmount(amount int64) {
+	if amount <= 0 {
+		panic("breaker: amount must be positive")
+	}
+	if amount > MaxAmount {
+		panic("breaker: amount too large")
+	}
+}
+
+// addOut adds amount to a bucket, saturating at MaxBucketOut.
+func addOut(k *BreakerBucket, amount int64) {
+	if amount > MaxBucketOut-k.Out {
+		k.Out = MaxBucketOut
+		return
+	}
+	k.Out += amount
+}
+
+// bucket returns the bucket for time t, clearing it if it held an older slot.
+func (b *Breaker) bucket(t int64) *BreakerBucket {
+	b.clock(t)
 	slot := t / b.Step
 	k := &b.Ring[slot%int64(len(b.Ring))]
 	if k.Slot != slot {
@@ -88,6 +114,7 @@ func (b *Breaker) WindowOut(t int64) int64 {
 }
 
 func (b *Breaker) trip(reason string, t int64) string {
+	b.clock(t)
 	b.Paused, b.Reason, b.TrippedAt = true, reason, t
 	return reason
 }
@@ -97,9 +124,8 @@ func (b *Breaker) trip(reason string, t int64) string {
 // trips the breaker and is not recorded. The caller must not panic after a
 // refusal, or the trip is reverted with it.
 func (b *Breaker) Out(amount, t int64) string {
-	if amount <= 0 {
-		panic("breaker: amount must be positive")
-	}
+	checkAmount(amount)
+	b.clock(t)
 	if b.Paused {
 		return BreakerPaused
 	}
@@ -107,7 +133,7 @@ func (b *Breaker) Out(amount, t int64) string {
 	if b.MaxOut > 0 && amount > b.MaxOut-b.WindowOut(t) {
 		return b.trip(BreakerOutflow, t)
 	}
-	k.Out += amount
+	addOut(k, amount)
 	return ""
 }
 
@@ -149,7 +175,7 @@ func (b *Breaker) Trip(reason string, t int64) {
 	if reason == "" {
 		panic("breaker: empty reason")
 	}
-	b.trip(reason, t)
+	b.trip(reason, t) // checks the clock
 }
 
 // Resume lifts the pause. Recorded outflow keeps counting; the price window
@@ -158,8 +184,8 @@ func (b *Breaker) Resume(t int64) {
 	if !b.Paused {
 		panic("breaker: not paused")
 	}
+	b.bucket(t) // checks the clock before anything changes
 	b.Paused, b.Reason = false, ""
-	b.bucket(t)
 	for i := range b.Ring {
 		b.Ring[i].Lo, b.Ring[i].Hi = 0, 0
 	}

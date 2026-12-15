@@ -428,3 +428,41 @@ func TestApprovalRechecks(cur realm, t *testing.T) {
 	_, out, _ = outcome(n)
 	uassert.Equal(t, "refused at approval: not enough collateral", out)
 }
+
+// Codex review round 1 (15 Dec)
+func TestReviewOverflowAndHeldFeature(cur realm, t *testing.T) {
+	reset(cur)
+	supply(cur, sup, 100)
+	testing.SetRealm(testing.NewUserRealm(sup))
+	testing.SetOriginSend(ugnot(9223372036854775807 - 100*gnot + 1)) // the old sum wrapped negative
+	uassert.AbortsWithMessage(t, cur, "lending: pool limit", func() { Supply(cross(cur)) })
+	testing.SetOriginSend(nil)
+
+	collateral(cur, bor, 100000)
+	borrow(cur, bor, 1)
+	testing.SetRealm(testing.NewUserRealm(bor))
+	uassert.AbortsWithMessage(t, cur, "lending: not enough collateral", func() { Borrow(cross(cur), 9223372036854775807) })
+
+	uassert.Equal(t, byte(255), pct(9223372036854775807, 1))
+	uassert.Equal(t, byte(255), pct(3, 1))
+	uassert.Equal(t, byte(200), pct(2, 1))
+	uassert.Equal(t, byte(255), pct(100_000_000_000_000_000, 10_000_000_000_000_000)) // 10x: a*100 would overflow
+
+	// byte 4: the account already has a live hold
+	borrow(cur, bor, 20)
+	borrow(cur, bor, 19)
+	hours(2)
+	borrow(cur, bor, 20)
+	borrow(cur, bor, 20) // 80 of 100
+	n1, v := borrow(cur, bor, 1)
+	uassert.Equal(t, "REVIEW", v)
+	n2, _ := borrow(cur, bor, 1)
+	uassert.Equal(t, byte(0), receiptNo(n1).feat[4])
+	uassert.Equal(t, byte(1), receiptNo(n2).feat[4])
+	collateral(cur, eve, 100000)
+	n3, _ := borrow(cur, eve, 1) // someone else's hold does not count
+	uassert.Equal(t, byte(0), receiptNo(n3).feat[4])
+	testing.SkipHeights(ReviewTTL / 5)
+	n4, _ := borrow(cur, bor, 1) // expired holds do not count
+	uassert.Equal(t, byte(0), receiptNo(n4).feat[4])
+}

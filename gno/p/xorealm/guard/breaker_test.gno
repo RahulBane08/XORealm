@@ -111,8 +111,8 @@ func TestBreakerPriceBoundary(t *testing.T) {
 
 func TestBreakerDisabledRules(t *testing.T) {
 	b := NewBreaker(bWin, bStep, 0, 0)
-	uassert.Equal(t, "", b.Out(1<<60, T))
-	uassert.Equal(t, "", b.Out(1<<60, T))
+	uassert.Equal(t, "", b.Out(MaxAmount, T))
+	uassert.Equal(t, "", b.Out(MaxAmount, T))
 	uassert.Equal(t, "", b.Price(1, T))
 	uassert.Equal(t, "", b.Price(MaxPrice, T))
 	uassert.False(t, b.Paused)

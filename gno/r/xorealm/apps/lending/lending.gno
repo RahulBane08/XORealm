@@ -173,7 +173,7 @@ func utilBps() int64 {
 func Supply(cur realm) {
 	who := userCall(cur)
 	amt := sentUgnot()
-	if supplied+amt > MaxSupplyTotal {
+	if amt > MaxSupplyTotal-supplied {
 		panic("lending: pool limit")
 	}
 	acct(who).supplied += amt
@@ -306,6 +306,9 @@ func pct(a, b int64) byte {
 	if b <= 0 {
 		return 0
 	}
+	if a/b >= 3 { // over 255%: saturate before a*100 can overflow
+		return 255
+	}
 	v := a * 100 / b
 	if v > 255 {
 		v = 255
@@ -319,12 +322,17 @@ func pct(a, b int64) byte {
 // features: utilisation after the borrow, amount vs the per-borrow cap,
 // window outflow vs its limit, debt after vs capacity (all in %), and
 // whether the account already has a held borrow. Bytes 5..7 are 0.
-func features(a *account, amount, t int64) string {
+func features(who address, a *account, amount, t int64) string {
 	f := make([]byte, 8)
 	f[0] = pct(borrowed+amount, supplied)
 	f[1] = pct(amount, MaxBorrow)
 	f[2] = pct(breaker.WindowOut(t), MaxOutPerHour)
 	f[3] = pct(a.debt+amount, capacity(a))
+	for _, hd := range holds.Items {
+		if hd.To == who.String() && holds.Live(hd, t) {
+			f[4] = 1
+		}
+	}
 	return string(f)
 }
 
@@ -341,14 +349,14 @@ func Borrow(cur realm, amount int64) (int, string) {
 	if amount <= 0 {
 		panic("lending: bad amount")
 	}
-	if a.debt+amount > capacity(a) {
+	if amount > capacity(a)-a.debt {
 		panic("lending: not enough collateral")
 	}
 	sw.Apply(h)
 	r := &receipt{height: h, time: t, who: who, amount: amount, utilBefore: utilBps()}
 	r.rule, r.ruleWhy = lend.Borrow(amount, borrowed, supplied-holds.LiveSum(t), t)
 	r.modelID = sw.Current(h).ID
-	r.feat = features(a, amount, t)
+	r.feat = features(who, a, amount, t)
 	r.scores, r.modelV, r.final = guard.Gate(r.rule, modelFn(r.modelID), r.feat, nil)
 	switch r.final {
 	case guard.Allow:
@@ -397,7 +405,7 @@ func Approve(cur realm, holdID int64) string {
 	who := address(hd.To)
 	a := acct(who)
 	r := receiptNo(int(hd.Ref))
-	if a.debt+hd.Amount > capacity(a) {
+	if hd.Amount > capacity(a)-a.debt {
 		setOutcome(r, "refused at approval: not enough collateral")
 		return "refused"
 	}

@@ -27,7 +27,7 @@ func TestBreakerRecord(t *testing.T) {
 	uassert.Equal(t, int64(1006), b.WindowOut(T+2))
 	uassert.Equal(t, T+1, b.TrippedAt)
 	off := NewBreaker(bWin, bStep, 0, 0)
-	uassert.Equal(t, "", off.Record(1<<60, T))
+	uassert.Equal(t, "", off.Record(MaxAmount, T))
 	mustPanic(t, "breaker: amount must be positive", func() { off.Record(0, T) })
 }
 

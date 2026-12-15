@@ -117,5 +117,12 @@ func (s *Switch) Current(h int64) ModelRef    // the model live at h, applied or
 
 Basis-point checks compare exact 128-bit products (`math/bits.Mul64`), so large reserves do not overflow. Lending's `Borrow` must come after the collateral check: a borrow that would take the window over its limit trips the breaker.
 
+### Ranges (after Codex review round 1, 15 Dec)
+- Amounts: `0 < amount <= MaxAmount` (1e15) in `Out`, `Record` and `HoldQueue.Add`; a breaker bucket saturates at 2^53, so window sums never wrap. `maxOut <= 2^53`.
+- Time: every breaker entry point checks that time does not go back (`Out` even when paused, `Trip`, `Resume` before it changes anything). `Record` never refuses: an earlier time counts at the latest one. `HoldQueue.Add` needs `t >= 0` and no earlier than the newest hold, which keeps holds oldest to newest. TTL is at most 100 years.
+- A shadow that panics, even with `panic(nil)`, is recorded as failed.
+- Switch heights: `0 <= h <= 2^62 - Delay`.
+- `Lending.Borrow` checks liquidity as `amount > supplied - borrowed`, so it cannot wrap.
+
 ### Verification (15 Dec)
-Guard suite green: boundary tests for every limit (exactly at it allowed, one over refused), two filetests (switch events, spoofed realm). `tools/mutate.py guard`: 175/175 mutants RED. Eval gas of v2 calls not measured yet.
+Guard suite green: boundary tests for every limit (exactly at it allowed, one over refused), two filetests (switch events, spoofed realm). `tools/mutate.py guard`: 191/191 mutants RED. Eval gas of v2 calls not measured yet.

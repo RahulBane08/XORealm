@@ -20,7 +20,11 @@ import (
 const (
 	MaxBenchCases      = 64
 	MaxBenchPerCreator = 16
-	MaxBenchModels     = 100 // scored models per benchmark (leaderboard size)
+	MaxBenchModels     = 100 // runs per benchmark, finished or open (leaderboard size)
+	// RunTTL: an unfinished run with no batch for this many blocks gives
+	// up its slot when the benchmark is full, so abandoned runs cannot
+	// block the leaderboard.
+	RunTTL = int64(1000)
 )
 
 type benchmark struct {
@@ -37,6 +41,7 @@ type benchmark struct {
 type benchScore struct {
 	passed, ran int
 	height      int64 // when the run completed (0 while running)
+	last        int64 // height of the latest batch
 }
 
 var (
@@ -88,7 +93,7 @@ func PostBenchmark(cur realm, tag, title string, inBytes, classes int) int {
 // AddBenchCase adds one case to an unsealed benchmark. Only its creator may
 // call it. Panics: "hub: unknown benchmark", "hub: not the creator",
 // "hub: benchmark is sealed", "hub: too many cases", "hub: bad expected class",
-// "hub: bad input".
+// "hub: bad input", "hub: duplicate case".
 func AddBenchCase(cur realm, bid int, inputHex string, expected int) {
 	b := getBench(bid)
 	if b.creator != cur.Previous().Address() {
@@ -106,7 +111,13 @@ func AddBenchCase(cur realm, bid int, inputHex string, expected int) {
 	if len(inputHex) != 2*b.inBytes || !isHex(inputHex) {
 		panic("hub: bad input")
 	}
-	b.cases = append(b.cases, testCase{input: strings.ToLower(inputHex), expected: expected})
+	in := strings.ToLower(inputHex)
+	for _, c := range b.cases { // repeated cases would weigh one input many times
+		if c.input == in {
+			panic("hub: duplicate case")
+		}
+	}
+	b.cases = append(b.cases, testCase{input: in, expected: expected})
 }
 
 func isHex(s string) bool {
@@ -144,7 +155,8 @@ func Seal(cur realm, bid int) {
 // match its input size and class count. Panics: "hub: unknown benchmark",
 // "hub: benchmark not sealed", "hub: unknown model", "hub: tag mismatch",
 // "hub: shape mismatch", "hub: bad batch", "hub: already scored",
-// "hub: leaderboard full".
+// "hub: leaderboard full" (100 runs and none stale; see RunTTL).
+// Choose n so that n model evals fit in one transaction's gas.
 func Score(cur realm, bid, mid, n int) (passed, ran, total int, done bool) {
 	b := getBench(bid)
 	if !b.sealed {
@@ -166,10 +178,11 @@ func Score(cur realm, bid, mid, n int) (passed, ran, total int, done bool) {
 		s = v.(*benchScore)
 	} else {
 		m := count(&scoredN, key(bid))
-		if m >= MaxBenchModels {
+		if m >= MaxBenchModels && !evictStale(bid, len(b.cases)) {
 			panic("hub: leaderboard full")
+		} else if m < MaxBenchModels {
+			scoredN.Set(key(bid), m+1)
 		}
-		scoredN.Set(key(bid), m+1)
 		s = &benchScore{}
 		scores.Set(sk, s)
 	}
@@ -177,6 +190,7 @@ func Score(cur realm, bid, mid, n int) (passed, ran, total int, done bool) {
 	if s.ran >= total {
 		panic("hub: already scored")
 	}
+	s.last = runtime.ChainHeight()
 	for i := s.ran; i < s.ran+n && i < total; i++ {
 		if _, c := e.model.EvalHex(b.cases[i].input); c == b.cases[i].expected {
 			s.passed++
@@ -193,6 +207,27 @@ func Score(cur realm, bid, mid, n int) (passed, ran, total int, done bool) {
 			"passed", strconv.Itoa(s.passed), "total", strconv.Itoa(total))
 	}
 	return s.passed, s.ran, total, done
+}
+
+// evictStale removes the unfinished run of benchmark bid whose latest batch
+// is the oldest, if that batch is more than RunTTL blocks old. It reports
+// whether it freed a slot (the slot count stays the same: the new run takes it).
+func evictStale(bid, total int) bool {
+	cutoff := runtime.ChainHeight() - RunTTL
+	oldK, oldH := "", int64(0)
+	scores.Iterate(key(bid)+"/", key(bid)+"0", func(k string, v any) bool {
+		s := v.(*benchScore)
+		if s.ran < total && s.last < cutoff && (oldK == "" || s.last < oldH) {
+			oldK, oldH = k, s.last
+		}
+		return false
+	})
+	if oldK == "" {
+		return false
+	}
+	scores.Remove(oldK)
+	chain.Emit("BenchmarkRunEvicted", "bench", strconv.Itoa(bid), "model", strings.TrimLeft(oldK[len(key(bid))+1:], "0"))
+	return true
 }
 
 // Benchmark returns benchmark bid. Panics: "hub: unknown benchmark".
@@ -271,7 +306,7 @@ func benchLink(bid int) string {
 func renderBenchList(res *mux.ResponseWriter, req *mux.Request) {
 	var b strings.Builder
 	b.WriteString("# Benchmarks\n\nAnyone posts a test set for a tag (`PostBenchmark`, `AddBenchCase`, `Seal`); anyone scores a model of that tag against it (`Score`, in batches).\n\n")
-	b.WriteString("| ID | Title | Tag | Cases | Sealed | Models scored |\n|---|---|---|---|---|---|\n")
+	b.WriteString("| ID | Title | Tag | Cases | Sealed | Runs (open or finished) |\n|---|---|---|---|---|---|\n")
 	benches.ReverseIterateByOffset(0, renderLimit, func(k string, v any) bool {
 		bid, _ := strconv.Atoi(k)
 		x := v.(*benchmark)

@@ -16,6 +16,12 @@ var (
 
 const zero8 = "0000000000000000"
 
+// hex16 is a distinct 8-byte input per i (the tiny models ignore it).
+func hex16(i int) string {
+	h := strconv.FormatInt(int64(i), 16)
+	return strings.Repeat("0", 16-len(h)) + h
+}
+
 // tiny builds a 64-input, 3-class GM1 model with one mode-1 layer and zero
 // weights: every class sees the same mismatches, so the class is the one
 // with the lowest threshold. salt only changes the hash.
@@ -50,8 +56,8 @@ func listed(cur realm, who address, name, tag string, cls, _ int) int {
 func bench(cur realm, who address, tag string, want ...int) int {
 	testing.SetRealm(testing.NewUserRealm(who))
 	bid := PostBenchmark(cross(cur), tag, "bench "+tag, 8, 3)
-	for _, w := range want {
-		AddBenchCase(cross(cur), bid, zero8, w)
+	for i, w := range want {
+		AddBenchCase(cross(cur), bid, hex16(i), w)
 	}
 	Seal(cross(cur), bid)
 	return bid
@@ -92,6 +98,7 @@ func TestBenchCasesAndSeal(cur realm, t *testing.T) {
 	uassert.AbortsWithMessage(t, cur, "hub: bad input", add("000000000000000g", 0))
 	uassert.AbortsWithMessage(t, cur, "hub: no cases", func() { Seal(cross(cur), bid) })
 	AddBenchCase(cross(cur), bid, "ABCDEF0123456789", 2)
+	uassert.AbortsWithMessage(t, cur, "hub: duplicate case", add("abcdef0123456789", 1)) // same input, any case
 	in, w := BenchCase(bid, 0)
 	uassert.Equal(t, "abcdef0123456789", in)
 	uassert.Equal(t, 2, w)
@@ -105,7 +112,7 @@ func TestBenchCasesAndSeal(cur realm, t *testing.T) {
 
 	testing.SetRealm(testing.NewUserRealm(dana))
 	for i := 1; i < MaxBenchCases; i++ {
-		AddBenchCase(cross(cur), bid, zero8, 0)
+		AddBenchCase(cross(cur), bid, hex16(i), 0)
 	}
 	uassert.AbortsWithMessage(t, cur, "hub: too many cases", add(zero8, 0))
 	Seal(cross(cur), bid)
@@ -136,7 +143,7 @@ func TestBenchScoreBatches(cur realm, t *testing.T) {
 	uassert.Equal(t, 0, len(Leaderboard(bid, 10))) // unfinished runs are not ranked
 	_, r, _, done = BenchScore(bid, m0)
 	uassert.Equal(t, 2, r)
-	uassert.False(t, done) // started, not finished
+	uassert.False(t, done)                          // started, not finished
 	p, r, tot, done = Score(cross(cur), bid, m0, 5) // a batch past the end is clipped
 	uassert.Equal(t, 2, p)
 	uassert.Equal(t, 3, r)
@@ -233,4 +240,50 @@ func TestBenchLeaderboardFull(cur realm, t *testing.T) {
 	scoredN.Set(key(bid), MaxBenchModels-1)
 	Score(cross(cur), bid, m, 1)
 	uassert.Equal(t, MaxBenchModels, count(&scoredN, key(bid)))
+}
+
+// An unfinished run idle for more than RunTTL blocks gives up its slot when
+// the benchmark is full; fresh and finished runs keep theirs.
+func TestBenchStaleRunEvicted(cur realm, t *testing.T) {
+	bid := bench(cur, dana, "stale", 0, 0)
+	a := listed(cur, erin, "stale-a", "stale", 0, 0)
+	b := listed(cur, erin, "stale-b", "stale", 0, 0)
+	c := listed(cur, erin, "stale-c", "stale", 0, 0)
+	e := listed(cur, erin, "stale-e", "stale", 0, 0)
+	f := listed(cur, erin, "stale-f", "stale", 0, 0)
+	d := listed(cur, erin, "stale-d", "stale", 0, 0)
+	testing.SetRealm(testing.NewUserRealm(erin))
+	Score(cross(cur), bid, c, 2) // finished
+	Score(cross(cur), bid, a, 1) // open
+	testing.SkipHeights(5)
+	Score(cross(cur), bid, e, 1) // open, 5 blocks younger
+	scoredN.Set(key(bid), MaxBenchModels)
+
+	testing.SkipHeights(RunTTL)  // e exactly RunTTL idle: only a is stale
+	Score(cross(cur), bid, f, 1) // evicts a
+	_, r, _, _ := BenchScore(bid, a)
+	uassert.Equal(t, 0, r)
+	_, r, _, _ = BenchScore(bid, e)
+	uassert.Equal(t, 1, r)
+	uassert.AbortsWithMessage(t, cur, "hub: leaderboard full", func() { Score(cross(cur), bid, b, 1) })
+
+	// e and f both stale: the oldest (e) goes, f stays
+	testing.SkipHeights(RunTTL + 1)
+	p, r, _, _ := Score(cross(cur), bid, b, 1)
+	uassert.Equal(t, 1, p)
+	uassert.Equal(t, 1, r)
+	_, r, _, _ = BenchScore(bid, e)
+	uassert.Equal(t, 0, r)
+	_, r, _, _ = BenchScore(bid, f)
+	uassert.Equal(t, 1, r)
+	_, r, _, _ = BenchScore(bid, c)
+	uassert.Equal(t, 2, r) // finished runs stay
+	uassert.Equal(t, MaxBenchModels, count(&scoredN, key(bid)))
+
+	// a batch refreshes a run: finish f, then nothing open is stale
+	Score(cross(cur), bid, f, 1)
+	Score(cross(cur), bid, b, 1)
+	uassert.Equal(t, 3, len(Leaderboard(bid, 10)))
+	testing.SkipHeights(RunTTL + 1)
+	uassert.AbortsWithMessage(t, cur, "hub: leaderboard full", func() { Score(cross(cur), bid, d, 1) })
 }

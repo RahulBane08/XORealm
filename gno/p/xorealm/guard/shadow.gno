@@ -33,8 +33,11 @@ func GateShadow(rule int, live, shadow Model, feat string, p Policy) (scores []i
 
 func runShadow(rule int, m Model, feat string, p Policy) (sh ShadowRun) {
 	sh.Ran = true
+	done := false
 	defer func() {
-		if r := recover(); r != nil {
+		// a flag, not recover() != nil: panic(nil) must count as a failure too
+		recover()
+		if !done {
 			sh = ShadowRun{Ran: true, Failed: true, Verdict: NotRun, Would: NotRun}
 		}
 	}()
@@ -49,6 +52,7 @@ func runShadow(rule int, m Model, feat string, p Policy) (sh ShadowRun) {
 		sh.Verdict = p(s, feat)
 	}
 	sh.Would = Tighten(rule, sh.Verdict)
+	done = true
 	return
 }
 
