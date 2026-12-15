@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <script>
-  /* set day/night before first paint, same rule as the portfolio */
+  /* set day/night before the page paints, same rule as the portfolio */
   (function(){try{var q=new URLSearchParams(location.search).get("mood");var m=q==="day"||q==="night"?q:localStorage.getItem("xr-mood");
   if(m!=="day"&&m!=="night"){m=matchMedia("(prefers-color-scheme: dark)").matches?"night":"day";}document.documentElement.dataset.mood=m;}
   catch(e){document.documentElement.dataset.mood="day";}})();
@@ -152,7 +152,7 @@
 
   footer { border-top: 3px solid var(--line); background: var(--paper-2); margin-top: 48px;
     padding: 26px 20px 36px; text-align: center; font-size: 14px; color: var(--ink-soft); }
-  footer p:first-child { font: 500 17px var(--display); color: var(--ink); margin: 0 0 4px; }
+  footer p.lead { font: 500 17px var(--display); color: var(--ink); margin: 0 0 4px; }
   footer a { color: var(--ink); text-decoration-color: var(--coral); text-decoration-thickness: 3px; }
 
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
@@ -271,7 +271,7 @@
   </details>
 </main>
 <footer>
-  <p>Built on <a href="https://gno.land">gno.land</a> · <a href="https://github.com/RahulBane08/XORealm">source on GitHub</a></p>
+  <p class="lead">Built on <a href="https://gno.land">gno.land</a> · <a href="https://github.com/RahulBane08/XORealm">source on GitHub</a></p>
   <p>Models, Hub and receipts live in the XORealm realms. The encoder on this page matches <code>tools/encode_digit.py</code> bit for bit.</p>
 </footer>
 <script>
