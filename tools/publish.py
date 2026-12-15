@@ -36,10 +36,10 @@ MODELS = {
         infmt="18 bits, 3 bytes hex, LSB-first: bit i = X on cell i, bit 9+i = O on cell i",
         labels="c0,c1,c2,c3,c4,c5,c6,c7,c8", test_gas=60_000_000),
     "digits": dict(
-        path="models/digits/digits-784-512-10.gm1", name="digits-512",
-        golden="models/digits/digits-784-512-10_golden.json", tests=3,
-        title="Handwritten digit reader (784-512-10)", tag="vision",
-        desc="Reads a 28x28 black-and-white digit. MNIST test accuracy 97.45%. Used by the XORealm digits app.",
+        path="models/digits/digits-784-1024-1024-10.gm1", name="digits-1024",
+        golden="models/digits/digits-784-1024-1024-10_golden.json", tests=3,
+        title="Handwritten digit reader (784-1024-1024-10)", tag="vision",
+        desc="Reads a 28x28 black-and-white digit. MNIST test accuracy 98.34%. Used by the XORealm digits app.",
         infmt="784 bits, 98 bytes hex, row-major, LSB-first, 1 = ink", labels="0,1,2,3,4,5,6,7,8,9",
         test_gas=150_000_000),
 }

@@ -1,5 +1,5 @@
 // Package digits reads handwritten digits on-chain with a binary neural net
-// (784-512-10) stored in the XORealm Model Hub and pinned by its SHA-256.
+// (784-1024-1024-10) stored in the XORealm Model Hub and pinned by its SHA-256.
 //
 // Classify is free: call it with a vm/qeval query, no wallet needed.
 // Record runs the same evaluation in a transaction and keeps a receipt (the
@@ -26,7 +26,7 @@ import (
 
 // ModelSha256 pins the digit net: Classify and Record run only the hub
 // model with exactly this hash.
-const ModelSha256 = "fbeddcd17db1148eefb3afd835145710e0243e0757f38d985ebd2f2a34cf00f3"
+const ModelSha256 = "2a337252f7eea86c151d0939e34e8ca1294cc7057f2ec4ec5df94b413732f732"
 
 // MaxReceipts is the number of receipts kept; a new receipt replaces the
 // oldest once the limit is reached.
@@ -137,7 +137,7 @@ func Render(path string) string { return router.Render(path) }
 func renderHome(res *mux.ResponseWriter, req *mux.Request) {
 	var b strings.Builder
 	b.WriteString("# XORealm digits\n\n")
-	b.WriteString("A neural net reads handwritten digits inside this realm. The model (784-512-10 bit layers, 54,951 bytes) lives in the XORealm Model Hub, pinned by SHA-256 `" + ModelSha256 + "`.\n\n")
+	b.WriteString("A neural net reads handwritten digits inside this realm. The model (784-1024-1024-10 bit layers, 242,989 bytes, 98.34% on the MNIST test set) lives in the XORealm Model Hub, pinned by SHA-256 `" + ModelSha256 + "`.\n\n")
 	b.WriteString("- **Free read:** `vm/qeval` → `" + selfPath + ".Classify(\"<196 hex chars>\")`\n")
 	b.WriteString("- **On-chain receipt:** call `Record(<hex>)`; each receipt can be replayed with the same qeval.\n\n")
 	b.WriteString("## Latest receipts\n\n")

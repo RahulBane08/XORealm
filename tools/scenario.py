@@ -4,7 +4,7 @@ usage: XOREALM_NET=local|onyx|mainnet python3 -I tools/scenario.py
 
 Steps (keys from the local keyring: citadel-deployer, citadel-owner, citadel-agent;
 recipients: the rec1 and rec2 test addresses):
-  1. models: publish the wallet, tic-tac-toe and 512 digit nets on the Model Hub
+  1. models: publish the wallet, tic-tac-toe and 1024-1024 digit nets on the Model Hub
      with listings and test cases; SelfTest each (tools/publish.py)
   2. digits: Record a golden digit, then replay its receipt with a free qeval
   3. tamper: upload a copy of the wallet net with one bit flipped but the original
@@ -90,7 +90,7 @@ def main():
         step("qeval hub.SelfTest(%s)" % n, result=" ".join(q("%s.SelfTest(%d, 0, %d)" % (reg, mid, publish.MODELS[n]["tests"])).split()))
 
     # 2. digits: record + replay
-    g = json.load(open(os.path.join(ROOT, "models/digits/digits-784-512-10_golden.json")))["vectors"][0]
+    g = json.load(open(os.path.join(ROOT, "models/digits/digits-784-1024-1024-10_golden.json")))["vectors"][0]
     r = must(chain.call(log, "citadel-deployer", dig, "Record", [g["input_hex"]], gas=60_000_000), "digits.Record")
     n = ints(r["data"])[0]
     step("digits.Record (label %d)" % g["label"], r)
