@@ -108,7 +108,9 @@ func (s *Switch) Current(h int64) ModelRef    // the model live at h, applied or
 ```
 `ModelRef` is the hub ID plus the sha256, so a reused ID cannot slip in another model. Removing the model is a switch too (removal loosens, since a model only tightens). Delay is fixed at creation (at most 10,000,000 blocks).
 
-The switch emits no events: the owning realm emits `ModelSwitchProposed`, `ModelSwitchCancelled` and `ModelSwitched` (when `Apply` returns true), so each event carries that realm's own `pkg_path` and no other realm can emit one in its name (apps/lending does this; filetest `switch_events_filetest.gno`). An earlier version took the realm's `cur` and emitted from the guard package; Onyx holds any `p/` package that takes a `realm` value for manual approval (measured 15 Dec with three probe packages: `chain` and `math/bits` imports went live, a `realm` parameter stayed inert), so that design was dropped.
+The switch emits no events: the owning realm emits `ModelSwitchProposed`, `ModelSwitchCancelled` and `ModelSwitched` (when `Apply` returns true), so each event carries that realm's own `pkg_path` and no other realm can emit one in its name (apps/lending does this; filetest `switch_events_filetest.gno`). An earlier version took the realm's `cur` and emitted from the guard package, so every event carried the shared guard `pkg_path` plus a `realm` attribute; events emitted by the owning realm are simpler and cannot be emitted in its name.
+
+**Onyx lesson (15 Dec, measured with probe packages and the chain's enable verdicts):** the chain type-checks a package when it is enabled, more strictly than local `gno test`/`gno lint` v1.8.1. It refused guard v2 for parameters named after builtins (`cap`, `max`) and for `cur` used as an ordinary variable name. `tools/deploy.py` now refuses both before it spends anything.
 
 ### Presets (`presets.gno`)
 | Preset | Rule verdicts | Breaker |

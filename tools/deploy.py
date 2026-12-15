@@ -14,6 +14,7 @@ Logs: build/logs/deploy-<net>.log; summary in build/deploy-<net>.json.
 """
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -40,9 +41,30 @@ def stage(src, dst):
     for f in sorted(os.listdir(src)):
         if f == "gnomod.toml" or (f.endswith(".gno") and not f.endswith("_test.gno") and not f.endswith("_filetest.gno")):
             text = chain.rewrite_paths(open(os.path.join(src, f)).read())
+            check_names(os.path.join(src, f), text)
             open(os.path.join(dst, f), "w").write(text)
             n += len(text.encode())
     return n
+
+
+# Names the chain's type check refuses at enable but local gno v1.8.1 accepts
+# (measured on Onyx, 15 Dec): builtins as parameter/variable names, and
+# `cur` used for anything but the realm parameter.
+BUILTINS = "append|cap|clear|close|complex|copy|delete|imag|len|make|max|min|new|panic|print|println|real|recover"
+BAD_NAMES = [
+    re.compile(r"func [^{]*\(([^)]*,\s*)?(%s)\s+[\w\[\]*.]+" % BUILTINS),
+    re.compile(r"\b(%s)\s*(,\s*\w+\s*)*:=" % BUILTINS),
+    re.compile(r"\bcur\s*(,\s*\w+\s*)*:="),
+    re.compile(r"func [^{]*\(([^)]*,\s*)?cur\s+(?!realm\b)[\w\[\]*.]+"),
+]
+
+
+def check_names(path, text):
+    for i, line in enumerate(text.split("\n"), 1):
+        code = line.split("//")[0]
+        for rx in BAD_NAMES:
+            if rx.search(code):
+                raise SystemExit("deploy: %s:%d uses a name the chain refuses at enable: %s" % (path, i, line.strip()))
 
 
 def status(pkg):

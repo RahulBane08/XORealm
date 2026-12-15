@@ -97,16 +97,16 @@ func (b *Breaker) bucket(t int64) *BreakerBucket {
 	return k
 }
 
-// live reports whether bucket k still counts at slot cur.
-func (b *Breaker) live(k BreakerBucket, cur int64) bool {
-	return k.Slot > cur-int64(len(b.Ring)) && k.Slot <= cur
+// live reports whether bucket k still counts at slot nowSlot.
+func (b *Breaker) live(k BreakerBucket, nowSlot int64) bool {
+	return k.Slot > nowSlot-int64(len(b.Ring)) && k.Slot <= nowSlot
 }
 
 // WindowOut is the outflow counted at time t.
 func (b *Breaker) WindowOut(t int64) int64 {
-	cur, sum := t/b.Step, int64(0)
+	nowSlot, sum := t/b.Step, int64(0)
 	for _, k := range b.Ring {
-		if b.live(k, cur) {
+		if b.live(k, nowSlot) {
 			sum += k.Out
 		}
 	}
@@ -153,9 +153,9 @@ func (b *Breaker) Price(p, t int64) string {
 	if b.Paused || b.MaxMoveBps == 0 {
 		return ""
 	}
-	cur, lo, hi := t/b.Step, p, p
+	nowSlot, lo, hi := t/b.Step, p, p
 	for _, x := range b.Ring {
-		if b.live(x, cur) && x.Lo != 0 {
+		if b.live(x, nowSlot) && x.Lo != 0 {
 			if x.Lo < lo {
 				lo = x.Lo
 			}

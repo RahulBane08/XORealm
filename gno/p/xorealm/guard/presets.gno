@@ -30,8 +30,8 @@ func overBps(a, x, bps int64) bool {
 	return h1 > h2 || (h1 == h2 && l1 > l2)
 }
 
-func checkBps(review, max int64) {
-	if review <= 0 || review > max || max > 10000 {
+func checkBps(review, maxBps int64) {
+	if review <= 0 || review > maxBps || maxBps > 10000 {
 		panic("preset: bad bps")
 	}
 }

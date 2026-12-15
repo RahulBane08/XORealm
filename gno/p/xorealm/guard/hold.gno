@@ -32,14 +32,14 @@ type HoldQueue struct {
 	Items  []Hold
 }
 
-func NewHoldQueue(ttl int64, cap int) *HoldQueue {
+func NewHoldQueue(ttl int64, capacity int) *HoldQueue {
 	if ttl <= 0 || ttl > MaxTTL {
 		panic("hold: bad ttl")
 	}
-	if cap <= 0 || cap > MaxHolds {
+	if capacity <= 0 || capacity > MaxHolds {
 		panic("hold: bad cap")
 	}
-	return &HoldQueue{TTL: ttl, Cap: cap, NextID: 1}
+	return &HoldQueue{TTL: ttl, Cap: capacity, NextID: 1}
 }
 
 // Live reports whether h is still held at t.
