@@ -106,7 +106,7 @@ var (
 
 func init(cur realm) {
 	selfPath = cur.PkgPath()
-	sw = guard.NewSwitch(guard.ModelRef{}, SwitchDelay, cur)
+	sw = guard.NewSwitch(guard.ModelRef{}, SwitchDelay)
 	breaker.Price(price, now())
 }
 
@@ -283,13 +283,28 @@ func ProposeModel(cur realm, id int) {
 		}
 		ref = guard.ModelRef{ID: id, SHA: hub.Sha256(id)}
 	}
+	applied(sw.Apply(height())) // a due switch takes effect (and is announced) first
 	sw.Propose(ref, height())
+	chain.Emit("ModelSwitchProposed", "id", strconv.Itoa(ref.ID), "sha256", ref.SHA,
+		"activate_at", strconv.FormatInt(sw.ActivateAt, 10))
+}
+
+// applied announces a switch that Apply just made live. This realm emits the
+// switch events (not the guard package), so they carry this realm's path.
+func applied(did bool) {
+	if did {
+		chain.Emit("ModelSwitched", "id", strconv.Itoa(sw.Live.ID), "sha256", sw.Live.SHA,
+			"height", strconv.FormatInt(height(), 10))
+	}
 }
 
 // CancelModel drops a pending model switch. Council only.
 func CancelModel(cur realm) {
 	onlyCouncil(cur)
+	applied(sw.Apply(height()))
+	p := sw.Pending
 	sw.Cancel(height())
+	chain.Emit("ModelSwitchCancelled", "id", strconv.Itoa(p.ID), "sha256", p.SHA)
 }
 
 func modelFn(id int) guard.Model {
@@ -352,7 +367,7 @@ func Borrow(cur realm, amount int64) (int, string) {
 	if amount > capacity(a)-a.debt {
 		panic("lending: not enough collateral")
 	}
-	sw.Apply(h)
+	applied(sw.Apply(h))
 	r := &receipt{height: h, time: t, who: who, amount: amount, utilBefore: utilBps()}
 	r.rule, r.ruleWhy = lend.Borrow(amount, borrowed, supplied-holds.LiveSum(t), t)
 	r.modelID = sw.Current(h).ID

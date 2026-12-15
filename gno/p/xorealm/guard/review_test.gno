@@ -79,7 +79,7 @@ func TestReviewShadowPanicNil(t *testing.T) {
 }
 
 func TestReviewSwitchHeight(t *testing.T) {
-	s := newSwitch(tRealm, refA, 10)
+	s := NewSwitch(refA, 10)
 	mustPanic(t, "switch: bad height", func() { s.Propose(refB, MaxSwitchHeight-9) })
 	mustPanic(t, "switch: bad height", func() { s.Propose(refB, -1) })
 	s.Propose(refB, MaxSwitchHeight-10)

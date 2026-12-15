@@ -32,7 +32,7 @@ func reset(cur realm) {
 	breaker = guard.NewBreaker(Window, Step, MaxOutPerHour, MaxMoveBps)
 	lend = guard.NewLending(breaker, MaxBorrow, ReviewUtilBps, MaxUtilBps)
 	holds = guard.NewHoldQueue(ReviewTTL, MaxHolds)
-	func(cur realm) { sw = guard.NewSwitch(guard.ModelRef{}, SwitchDelay, cur) }(cross(cur))
+	sw = guard.NewSwitch(guard.ModelRef{}, SwitchDelay)
 	receipts, nReceipt, busy = nil, 0, false
 	breaker.Price(price, now())
 	hours(2) // leave any earlier window behind

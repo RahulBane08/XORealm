@@ -133,9 +133,9 @@ MUTANTS = [
     ("propose applies a due switch first", "switch.gno", "\ts.Apply(h)\n\tif s.HasPending {", "\tif s.HasPending {", None),
     ("cancel applies a due switch first", "switch.gno", "func (s *Switch) Cancel(h int64) {\n\ts.Apply(h)\n", "func (s *Switch) Cancel(h int64) {\n", None),
     ("cancel needs a pending switch", "switch.gno", "\tif !s.HasPending {\n\t\tpanic(\"switch: nothing", "\tif false {\n\t\tpanic(\"switch: nothing", None),
-    ("cancel clears the pending switch", "switch.gno", "\ts.Pending, s.HasPending, s.ProposedAt, s.ActivateAt = ModelRef{}, false, 0, 0\n\ts.emit(\"ModelSwitchCancelled\"", "\ts.emit(\"ModelSwitchCancelled\"", None),
+    ("cancel clears the pending switch", "switch.gno", "\t\tpanic(\"switch: nothing pending\")\n\t}\n\ts.Pending, s.HasPending, s.ProposedAt, s.ActivateAt = ModelRef{}, false, 0, 0\n", "\t\tpanic(\"switch: nothing pending\")\n\t}\n", None),
     ("apply makes the pending model live", "switch.gno", "\ts.Live = s.Pending\n", "\n", None),
-    ("apply clears the pending switch", "switch.gno", "\ts.Pending, s.HasPending, s.ProposedAt, s.ActivateAt = ModelRef{}, false, 0, 0\n\tid, sha := refAttrs(s.Live)", "\tid, sha := refAttrs(s.Live)", None),
+    ("apply clears the pending switch", "switch.gno", "\ts.Live = s.Pending\n\ts.Pending, s.HasPending, s.ProposedAt, s.ActivateAt = ModelRef{}, false, 0, 0\n", "\ts.Live = s.Pending\n", None),
     ("a model ref needs a positive ID", "switch.gno", "if m.ID <= 0 || len(m.SHA) != 64 {", "if m.ID < 0 || len(m.SHA) != 64 {", None),
     ("a model ref needs a 64-char hash", "switch.gno", "if m.ID <= 0 || len(m.SHA) != 64 {", "if m.ID <= 0 || len(m.SHA) < 64 {", None),
     ("the hash is lowercase hex (digits)", "switch.gno", "c >= '0' && c <= '9'", "c >= '0' && c <= ':'", None),
@@ -144,10 +144,6 @@ MUTANTS = [
     ("no model is both fields empty", "switch.gno", "return m.ID == 0 && m.SHA == \"\"", "return m.ID == 0", None),
     ("a zero delay is refused", "switch.gno", "if delay <= 0 ||", "if delay < 0 ||", None),
     ("the delay is capped", "switch.gno", "delay > MaxSwitchDelay {", "delay > MaxSwitchDelay+1 {", None),
-    ("the new switch checks its live ref", "switch.gno", "func newSwitch(pkgPath string, live ModelRef, delay int64) *Switch {\n\tcheckRef(live)", "func newSwitch(pkgPath string, live ModelRef, delay int64) *Switch {", None),
-    ("the realm must be the caller's own", "switch.gno", "if !rlm.IsCurrent() {", "if false {", None),
-    ("the switch records its realm", "switch.gno", "Realm: pkgPath,", "Realm: \"\",", None),
-    ("events carry the realm", "switch.gno", "[]string{\"realm\", s.Realm}", "[]string{\"realm\", \"\"}", None),
     # presets (guard v2, S3f)
     ("overBps compares the high words", "presets.gno", "return h1 > h2 ||", "return h1 >= h2 ||", None),
     ("overBps is strict", "presets.gno", "(h1 == h2 && l1 > l2)", "(h1 == h2 && l1 >= l2)", None),
@@ -204,4 +200,5 @@ MUTANTS = [
     ("a shadow panic(nil) is failed", "shadow.gno", "\t\trecover()\n\t\tif !done {", "\t\tif recover() != nil || (false && !done) {", None),
     ("a switch height leaves room for the delay", "switch.gno", "h > MaxSwitchHeight-s.Delay {", "h > MaxSwitchHeight-s.Delay+1 {", None),
     ("a switch height is not negative", "switch.gno", "if h < 0 ||", "if h < -1 ||", None),
+    ("the new switch checks its live ref", "switch.gno", "func NewSwitch(live ModelRef, delay int64) *Switch {\n\tcheckRef(live)", "func NewSwitch(live ModelRef, delay int64) *Switch {", None),
 ]

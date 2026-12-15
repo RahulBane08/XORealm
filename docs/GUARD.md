@@ -100,13 +100,15 @@ The shadow runs on every decision, BLOCK rules included, and never changes `fina
 
 ### Timelocked model switch (`switch.gno`)
 ```go
-func NewSwitch(live ModelRef, delayBlocks int64, rlm realm) *Switch // rlm = the realm's own cur
-func (s *Switch) Propose(m ModelRef, h int64) // live from h+Delay; event ModelSwitchProposed
-func (s *Switch) Cancel(h int64)              // before activation; event ModelSwitchCancelled
-func (s *Switch) Apply(h int64) bool          // call before each decision; event ModelSwitched
+func NewSwitch(live ModelRef, delayBlocks int64) *Switch
+func (s *Switch) Propose(m ModelRef, h int64) // live from h+Delay
+func (s *Switch) Cancel(h int64)              // only before activation
+func (s *Switch) Apply(h int64) bool          // call before each decision; true when a switch just took effect
 func (s *Switch) Current(h int64) ModelRef    // the model live at h, applied or not
 ```
-`ModelRef` is the hub ID plus the sha256, so a reused ID cannot slip in another model. Removing the model is a switch too (removal loosens, since a model only tightens). Delay is fixed at creation (at most 10,000,000 blocks). The events carry the guard package's `pkg_path`, shared by every protocol, so each one also carries `realm`, taken from the `cur` given to `NewSwitch`; a `cur` that is not the caller's own is refused ("switch: spoofed realm").
+`ModelRef` is the hub ID plus the sha256, so a reused ID cannot slip in another model. Removing the model is a switch too (removal loosens, since a model only tightens). Delay is fixed at creation (at most 10,000,000 blocks).
+
+The switch emits no events: the owning realm emits `ModelSwitchProposed`, `ModelSwitchCancelled` and `ModelSwitched` (when `Apply` returns true), so each event carries that realm's own `pkg_path` and no other realm can emit one in its name (apps/lending does this; filetest `switch_events_filetest.gno`). An earlier version took the realm's `cur` and emitted from the guard package; Onyx holds any `p/` package that takes a `realm` value for manual approval (measured 15 Dec with three probe packages: `chain` and `math/bits` imports went live, a `realm` parameter stayed inert), so that design was dropped.
 
 ### Presets (`presets.gno`)
 | Preset | Rule verdicts | Breaker |
@@ -125,4 +127,4 @@ Basis-point checks compare exact 128-bit products (`math/bits.Mul64`), so large 
 - `Lending.Borrow` checks liquidity as `amount > supplied - borrowed`, so it cannot wrap.
 
 ### Verification (15 Dec)
-Guard suite green: boundary tests for every limit (exactly at it allowed, one over refused), two filetests (switch events, spoofed realm). `tools/mutate.py guard`: 191/191 mutants RED. Eval gas of v2 calls not measured yet.
+Guard suite green: boundary tests for every limit (exactly at it allowed, one over refused). `tools/mutate.py guard`: 188/188 mutants RED. Eval gas of v2 calls not measured yet.

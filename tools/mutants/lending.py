@@ -26,7 +26,7 @@ MUTANTS = [
     ("a proposed model is pinned by its hash", "lending.gno", "ref = guard.ModelRef{ID: id, SHA: hub.Sha256(id)}", "ref = guard.ModelRef{}", None),
     ("a borrow needs collateral", "lending.gno", "\tif amount > capacity(a)-a.debt {\n\t\tpanic(\"lending: not enough collateral\")", "\tif false {\n\t\tpanic(\"lending: not enough collateral\")", None),
     ("the collateral check does not wrap", "lending.gno", "\tif amount > capacity(a)-a.debt {\n\t\tpanic(\"lending: not enough collateral\")", "\tif a.debt+amount > capacity(a) {\n\t\tpanic(\"lending: not enough collateral\")", None),
-    ("a due model switch applies before the borrow", "lending.gno", "\tsw.Apply(h)\n\tr := &receipt", "\tr := &receipt", None),
+    ("a due model switch applies before the borrow", "lending.gno", "\tapplied(sw.Apply(h))\n\tr := &receipt", "\tr := &receipt", None),
     ("the rules see held borrows as reserved", "lending.gno", "r.rule, r.ruleWhy = lend.Borrow(amount, borrowed, supplied-holds.LiveSum(t), t)", "r.rule, r.ruleWhy = lend.Borrow(amount, borrowed, supplied, t)", None),
     ("the live model is the switch's current one", "lending.gno", "r.modelID = sw.Current(h).ID", "r.modelID = 0", None),
     ("the model can only tighten the rules", "lending.gno", "r.scores, r.modelV, r.final = guard.Gate(r.rule, modelFn(r.modelID), r.feat, nil)", "r.scores, r.modelV, r.final = guard.Gate(guard.Allow, modelFn(r.modelID), r.feat, nil)", None),
@@ -55,4 +55,9 @@ MUTANTS = [
     ("a live hold sets feature byte 4", "lending.gno", "\t\t\tf[4] = 1", "\t\t\tf[4] = 0", None),
     ("only the borrower's own hold counts", "lending.gno", "hd.To == who.String() && holds.Live(hd, t)", "holds.Live(hd, t)", None),
     ("only a live hold counts", "lending.gno", "hd.To == who.String() && holds.Live(hd, t)", "hd.To == who.String()", None),
+    # switch events emitted by this realm (Onyx refuses realm values in p/ packages)
+    ("a proposal is announced", "lending.gno", "\tchain.Emit(\"ModelSwitchProposed\"", "\t_ = chain.Emit\n\t_ = (\"ModelSwitchProposed\"", None),
+    ("a cancel is announced", "lending.gno", "\tchain.Emit(\"ModelSwitchCancelled\", \"id\", strconv.Itoa(p.ID), \"sha256\", p.SHA)", "\t_ = p", None),
+    ("an applied switch is announced", "lending.gno", "\tif did {\n\t\tchain.Emit(", "\tif false {\n\t\tchain.Emit(", None),
+    ("a proposal applies a due switch first", "lending.gno", "\tapplied(sw.Apply(height())) // a due switch", "\t// a due switch", None),
 ]
