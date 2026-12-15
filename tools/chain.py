@@ -39,8 +39,22 @@ def realm(name):
     first vault stays live at xorealm/vault as 'vault-v1'."""
     kind = "p" if name in ("gm", "guard") else "r"
     sub = {"vault": "apps/vault", "vault-v1": "vault", "tictactoe": "apps/tictactoe",
-           "digits": "apps/digits", "digits-v1": "digits"}.get(name, name)
+           "digits": "apps/digits", "digits-v1": "digits", "lending": "apps/lending"}.get(name, name)
+    if PREFIX:
+        sub = PREFIX + "/" + sub
     return "gno.land/%s/%s/xorealm/%s" % (kind, DEPLOYER, sub)
+
+
+# XOREALM_PREFIX=v2 puts every package under .../xorealm/v2/... (the v2 release).
+PREFIX = os.environ.get("XOREALM_PREFIX", "").strip("/")
+
+
+def rewrite_paths(text):
+    """Point every XORealm import and module path at the PREFIX release."""
+    if not PREFIX:
+        return text
+    return re.sub(r"(gno\.land/[pr]/%s/xorealm/)(?!%s/)" % (DEPLOYER, re.escape(PREFIX)),
+                  r"\g<1>%s/" % PREFIX, text)
 
 
 def _passphrase():
