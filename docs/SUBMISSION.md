@@ -6,8 +6,10 @@ Fill the bracketed links at deployment. Mainnet lines go at the very top of Deta
 XORealm
 
 ## Short description (2 sentences)
-XORealm is a marketplace for on-chain AI models on gno.land: publish a trained model once and any
-realm can use it, verifiably. We built a wallet, a game and a vision demo on it to show how.
+XORealm is an AI guard library for gno.land, like OpenZeppelin for anything that moves money: a
+protocol plugs in a trained model that can only make its rules stricter, never looser. Models live
+on an on-chain Hub where anyone can prove them on shared benchmarks, and a protocol switches them in
+only after public notice.
 
 ## Details
 
@@ -15,42 +17,53 @@ realm can use it, verifiably. We built a wallet, a game and a vision demo on it 
 Mainnet deployment link: [https://gno.land/r/<addr>/xorealm/hub]
 Mainnet realm or package path: [gno.land/r/<addr>/xorealm/hub]
 ```
-Other paths: `gno.land/p/<addr>/xorealm/gm` (engine), `gno.land/p/<addr>/xorealm/guard`,
-`gno.land/r/<addr>/xorealm/apps/vault`, `.../apps/tictactoe`, `.../apps/digits`.
-Testnet (onyx-1): https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/hub,
-https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/apps/tictactoe:game/1,
-https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/apps/vault:vault/1/receipt/2.
+Other paths: `gno.land/p/<addr>/xorealm/guard` (the library), `gno.land/p/<addr>/xorealm/gm`
+(engine), `gno.land/r/<addr>/xorealm/apps/lending`, `.../apps/vault`, `.../apps/tictactoe`,
+`.../apps/digits`.
+Testnet (onyx-1, release v2c): https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v2c/hub, https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v2c/hub:bench/1, https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v2c/apps/lending,
+https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v2c/apps/vault:vault/1/receipt/2, https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v2c/apps/tictactoe:game/1.
 Repo: [github link]. Video: [link].
 
-**What it is.** A Model Hub for gno.land. A creator publishes a trained model with a title, a task
-tag, its input format, output labels and test cases stored on-chain. Anyone can browse it, run its
-`SelfTest` to check the claimed accuracy, and call it from their own realm in a few lines. Every
-model is pinned by SHA-256, every call is counted, and a creator can set a per-call fee that is
-bound to the call. Models run on a small exact engine: binary neural networks where each neuron is
-XOR, bit count and threshold, all integers, so every validator computes the same answer. Every
-result can be replayed with a free `vm/qeval` query.
+**What it is.** A guard library for gno.land realms that pay out, plus the Hub that supplies its
+models. The library (`p/xorealm/guard`) gives any lending pool, perps market, swap or game: a
+breaker that pauses outflows when too much leaves in a window or a price moves too far; a hold
+queue for payments a human should check; a model hook that can only tighten (ALLOW to REVIEW or
+BLOCK, never back); a shadow model scored on every decision without acting; a timelocked model
+switch; and presets for lending, perps and swaps. Flows that must always go through (repay,
+deposit, closing, liquidation) are never refused.
 
-**Three example apps, each reading its model from the Hub.**
-- *Agent vault:* an AI agent spends only inside owner-set hard limits (per payment, rolling 24
-  hours, lifetime, unconfirmed recipients, recipients per day, an agent lease). Inside them, a wallet
-  net sorts each payment into ALLOW, REVIEW (held for the owner) or BLOCK, with a receipt showing the
-  scores, the features that fired and what would change the verdict. The limits and policy are a
-  reusable package (`guard`) any payout realm can use. This follows the gno.land team's "AI agents
-  with user-set limits" direction (gnolang/gno#5661).
-- *Tic-tac-toe:* play X against an 18-1024-9 net. Trained on every position labelled by minimax, it
-  never loses: checked against every possible X move sequence. The AI moves in the same transaction.
-- *Digits:* draw a digit on a web page; a 784-512-10 net (97.45% on MNIST) reads it in the realm.
+**The model lifecycle, all on-chain.** Publish a model to the Hub (pinned by SHA-256, with on-chain
+test cases) -> prove it: anyone runs its `SelfTest` or scores it on a sealed shared benchmark with a
+leaderboard -> shadow it next to the live model -> switch it in after a notice period the realm
+announces -> operate: rules, then the model, which can only tighten -> earn per-call fees ->
+improve with a version that supersedes it. Models run on a small exact engine: binary neural
+networks (XOR, bit count, threshold; all integers), so every validator computes the same answer and
+every decision replays with a free `vm/qeval` query.
+
+**Four apps on it.**
+- *Lending pool:* borrows go through the lending preset, the breaker and a timelocked model. On
+  Onyx, a 30% simulated crash tripped the breaker; the next borrow was refused and its receipt says
+  "breaker: paused (breaker: price move over the window limit)"; the council resumed and borrowing
+  worked again.
+- *Agent vault:* an AI agent spends only inside owner-set limits; a wallet net sorts each payment
+  into ALLOW, REVIEW (held for the owner) or BLOCK, with a receipt. This follows the gno.land team's
+  "AI agents with user-set limits" direction (gnolang/gno#5661).
+- *Tic-tac-toe:* an 18-1024-9 net that never loses (checked against every possible X move
+  sequence); it scored 8/8 on an on-chain benchmark of positions with a single optimal move.
+- *Digits:* draw a digit; a 784-1024-1024-10 net (98.34% on MNIST, 243 KB) reads it in the realm.
 
 **How we checked it.** Gno == Python on 3,909 model goldens (including all 2,097 tic-tac-toe
-positions), 1,000 random nets and 2,565 vault decisions made through the realm; 184 mutants across
-the engine, Hub, guard and apps, all caught; one review round per new package with every finding
-fixed; the whole scenario run live on Onyx with transaction hashes. Every claim maps to a
-re-runnable check in docs/CLAIMS.md.
+positions), 1,000 random nets and 2,565 vault decisions made through the realm; 451 mutants across
+the engine, guard, Hub and apps, all caught; one outside review round per new package (18 findings,
+16 fixed with tests); the whole scenario run live on Onyx, 46 steps and 0 errors, with transaction
+hashes (docs/evidence-onyx-v2.json). Every claim maps to a re-runnable check in docs/CLAIMS.md.
 
-**Scope.** The wallet model is trained on synthetic data, and a patient attacker who mimics normal
-payments stays within the caps; that is why the caps are the guarantee (docs/THREAT-MODEL.md).
+**Scope.** Rules bound what anyone can move; a model triages inside them, and a patient attacker
+who mimics normal behaviour stays within the rules, by design (docs/THREAT-MODEL.md). The lending
+pool is a demo (valueless collateral, council-set price, no liquidation). Benchmark cases are
+public, so a score is evidence on known cases.
 
 Built on gno.land.
 
 ## Tags
-AI, Gno, Smart Contracts, dApps, Platform technology
+AI, DeFi, Gno, Smart Contracts, Security, Platform technology

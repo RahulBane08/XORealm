@@ -1,82 +1,115 @@
-# XORealm: a marketplace for on-chain AI models on gno.land
+# XORealm: AI guards for anything on gno.land that moves money
 
-**Publish an AI model once and any gno.land app can use it, verifiably.** Trained models, not
-hand-written rules. We built a wallet, a game and a vision demo on it to show how.
+**A guard library, like OpenZeppelin for AI: any DeFi protocol or game plugs in a trained model that
+can only make its rules stricter, never looser.** Protocols bring their models to a Model Hub, prove
+them on shared benchmarks, and switch them in with public notice. Every decision is computed by the
+chain and replayable by anyone for free.
 
-- **The Model Hub** (`r/<addr>/xorealm/hub`): publish a model with a title, a task tag, its input
-  format, output labels and on-chain test cases. Anyone can browse it, run its `SelfTest`, call it
-  from their realm and see how often it is used. Every model is pinned by SHA-256; a creator can
-  set a per-call fee.
+- **The guard library** (`p/<addr>/xorealm/guard`): drop-in pieces for a realm that pays out.
+  - a **breaker** that pauses outflows when too much leaves in a window or a price moves too far;
+  - a **hold queue** for payments a human should look at, with expiry;
+  - a **tighten-only model hook**: the model can move ALLOW to REVIEW or BLOCK, never back;
+  - a **shadow model** scored on every decision next to the live one, never acting;
+  - a **timelocked model switch**: a new model goes live only after a notice period;
+  - **presets** for lending, perps and swaps.
+- **The Model Hub** (`r/<addr>/xorealm/hub`): publish a model with a listing and on-chain test cases;
+  anyone runs its `SelfTest`, scores it against a shared **benchmark**, and calls it in a few lines.
+  Every model is pinned by SHA-256; a creator can set a per-call fee.
 - **The engine** (`p/<addr>/xorealm/gm`) runs any published model: binary neural networks where
   each neuron is XOR + bit count + threshold, all integers, so every node gets the identical answer.
-- **The guard** (`p/<addr>/xorealm/guard`): ready-made "AI with limits" for anything that pays out.
-  Hard caps decide what is possible; a model triages what is left.
-- **Three example apps**, each short, each reading its model from the Hub:
+- **Four example apps**, each reading its model from the Hub:
+  - **Lending pool** (`apps/lending`): borrows go through the lending preset, the breaker and a
+    timelocked model; a simulated price crash trips the breaker and the receipt says why.
   - **Agent vault** (`apps/vault`): an agent spends only inside owner-set caps; a wallet net sorts
     each payment into ALLOW, REVIEW (held for the owner) or BLOCK, with a receipt.
   - **Tic-tac-toe** (`apps/tictactoe`): play X against an 18-1024-9 net. It never loses (checked
     against every possible X move sequence).
-  - **Digits** (`apps/digits`): draw a digit; a 784-512-10 net reads it (97.45% on MNIST).
+  - **Digits** (`apps/digits`): draw a digit; a 784-1024-1024-10 net reads it (98.34% on MNIST).
 
-Every decision is computed by the chain, metered in gas, and replayable by anyone with a free
-read-only query.
+## The model lifecycle
+
+| Step | What happens on-chain | Where |
+|---|---|---|
+| Publish | upload re-hashed and frozen; listing, test cases | `hub.Begin/Append/Finish`, `SetListing`, `AddTest` |
+| Prove | anyone runs `SelfTest`; anyone posts a sealed benchmark and scores any model on it | `hub.SelfTest`, `PostBenchmark`, `Seal`, `Score`, `:bench/<id>` |
+| Shadow | a candidate is scored on every decision and stored, never acting | `guard.GateShadow`, `ShadowTally` |
+| Switch with notice | the new model goes live only `Delay` blocks after it is proposed; the realm announces it | `guard.Switch`; `apps/lending.ProposeModel` |
+| Operate | the rules, then the model, which can only tighten | `guard.Gate`, the presets, the breaker |
+| Earn | each call counted; optional per-call fee bound to the call | `hub.Use`, `SetFee` |
+| Improve | a new version links to the one it supersedes | `SetListing(..., supersedes)` |
+
+The lending demo wires the switch, the hook, the breaker and the hold queue together; the shadow
+model is in the library and tested, not yet wired into a demo.
 
 ## Try it
 
-**Live on Onyx testnet (onyx-1):**
-[Model Hub](https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/hub) ·
-[a model page](https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/hub:model/2) ·
-[tic-tac-toe game](https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/apps/tictactoe:game/1) ·
-[vault receipt](https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/apps/vault:vault/1/receipt/2) ·
-[digits](https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/apps/digits).
+**Live on Onyx testnet (onyx-1), release `v2c`:**
+[Model Hub](https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v2c/hub) ·
+[benchmark leaderboard](https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v2c/hub:bench/1) ·
+[digits model](https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v2c/hub:model/3) ·
+[lending pool](https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v2c/apps/lending) ·
+[vault receipt](https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v2c/apps/vault:vault/1/receipt/2) ·
+[tic-tac-toe game](https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v2c/apps/tictactoe:game/1) ·
+[digits](https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v2c/apps/digits).
+Every step of the live run, with transaction hashes: [docs/evidence-onyx-v2.json](docs/evidence-onyx-v2.json).
 Mainnet links follow.
 
-1. **Browse the Hub** and open a model: its listing, hash, test cases, uses and fee.
-2. **Check a model's claimed accuracy yourself:**
+1. **Watch the breaker work:** open the lending pool; its receipts show a borrow refused with
+   "breaker: paused (breaker: price move over the window limit)" after a 30% simulated crash.
+2. **Check a model yourself:**
    ```
    gnokey query vm/qeval -remote https://rpc.onyx.testnets.gno.land:443 \
-     -data 'gno.land/r/<addr>/xorealm/hub.SelfTest(2, 0, 32)'
+     -data 'gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v2c/hub.SelfTest(3, 0, 3)'
    ```
 3. **Play tic-tac-toe:** `NewGame()`, then `Move(game, cell)`; the AI answers in the same transaction.
 4. **Draw a digit:** open `web/index.html`, draw, press *Read it on-chain*.
 
-## Build on XORealm in 10 lines
+## Guard a protocol in a few lines
 
 ```go
-import "gno.land/r/<addr>/xorealm/hub"
+import (
+	"gno.land/p/<addr>/xorealm/guard"
+	"gno.land/r/<addr>/xorealm/hub"
+)
 
-const modelSha = "9f481f4914b14e93501f674327fc148f299e220737d54e56506197fe2d5514d9"
+var (
+	breaker = guard.NewBreaker(3600, 300, 50_000_000, 2000) // 1 h window, 50 GNOT/h, 20% price move
+	lend    = guard.NewLending(breaker, 20_000_000, 8000, 9000)
+	sw      = guard.NewSwitch(guard.ModelRef{}, 100)      // model changes wait 100 blocks
+)
 
-func Ask(cur realm, inputHex string) int {
-	id := hub.ByHash(modelSha) // pin by hash, not by ID
-	if id == 0 {
-		panic("model not on the hub")
+func judge(amount, borrowed, supplied, t, h int64, feat string) int {
+	sw.Apply(h)
+	rule, _ := lend.Borrow(amount, borrowed, supplied, t) // caps, liquidity, utilisation, breaker
+	m := sw.Current(h)
+	var model guard.Model
+	if m.ID != 0 {
+		model = func(f string) []int { s, _ := hub.EvalBytes(m.ID, f); return s }
 	}
-	_, class := hub.Use(cross(cur), id, inputHex, 0) // counted on the hub; hub.EvalHexScores is a free read
-	return class
+	_, _, final := guard.Gate(rule, model, feat, nil) // the model can only tighten
+	return final
 }
 ```
 
-To publish: `Begin(name, bytes, sha256)` → `Append(chunk)` × N → `Finish`, then `SetListing`,
-`AddTest` and optionally `SetFee`. API: [docs/HUB.md](docs/HUB.md).
+The full version, with holds, receipts and events: [`apps/lending`](gno/r/xorealm/apps/lending/lending.gno).
+APIs: [docs/GUARD.md](docs/GUARD.md), [docs/HUB.md](docs/HUB.md).
 
 ## How it works
 
 **Engine.** A GM1 model is a stack of bit layers. A neuron with weights `w` and threshold `thr`
 computes `agree = nIn - popcount(w XOR x)`; hidden layers output `agree >= thr`, the final layer
 outputs scores `agree - thr`, and the class is the lowest index holding the highest score. Wide
-layers are evaluated 64 neurons at a time with a generated bit-sliced adder tree (`count64.gno`).
+layers are evaluated 64 neurons at a time with a generated bit-sliced adder tree (`count64.gno`);
+loading a model transposes weights 64x64 bits at a time.
 
 **Hub.** Upload re-hashes the received bytes, rejects any mismatch, validates the model and freezes
-it. Listings are capped and editable; `supersedes` links versions into a chain. `SelfTest` runs the
-creator's test cases through the engine. `Use` counts each call and binds any fee to that call: a
-user sends exactly the fee, a realm pays from credit deposited for it.
+it. `SelfTest` runs the creator's cases; a sealed benchmark runs anyone's cases, in batches, and
+ranks finished runs. `Use` counts each call and binds any fee to that call.
 
-**Guard.** Limits (per payment, rolling 24 hours, lifetime, distinct recipients, 32 payments per
-day, a separate cap for unconfirmed recipients), 64 features computed from the wallet's own state,
-and a cautious policy (ties go to REVIEW or BLOCK; ALLOW needs a clear lead; a lookalike recipient
-is never ALLOWed). The model is injected, so any realm can plug in any Hub model. API:
-[docs/GUARD.md](docs/GUARD.md).
+**Guard.** The rule verdict comes from hard limits the model never sees past: caps, liquidity,
+utilisation, the breaker's window. `Gate` then lets a model raise that verdict, never lower it; a
+model that misbehaves (wrong output size) counts as REVIEW. Flows that must always go through
+(repay, deposit, closing, liquidation) are never refused by the breaker.
 
 ## Is it real?
 
@@ -84,25 +117,30 @@ Every claim maps to evidence you can re-run: [docs/CLAIMS.md](docs/CLAIMS.md).
 
 | | |
 |---|---|
-| Gno == Python | 3,909 model goldens (all 2,097 tic-tac-toe positions), 1,000 random nets, 2,565 vault decisions made through the realm |
-| Tests that bite | 184 mutants across engine, Hub, guard, registry and the apps, every one caught |
-| Live | [docs/evidence-onyx-hub.json](docs/evidence-onyx-hub.json): every step of the Onyx scenario with its transaction hash |
+| Gno == Python | 3,909 model goldens (all 2,097 tic-tac-toe positions, 256 digit images for the 1024 net), 1,000 random nets, 2,565 vault decisions made through the realm |
+| Tests that bite | 451 mutants across the engine, guard, Hub and apps, every one caught |
+| Reviewed | one outside review round per new package (guard v2, benchmarks, lending): 18 findings, 16 fixed with tests ([build notes](docs/CLAIMS.md)) |
+| Live | [docs/evidence-onyx-v2.json](docs/evidence-onyx-v2.json): 46 steps on Onyx, 0 errors, each with its transaction hash |
 | Gas | [docs/GAS.md](docs/GAS.md) · Limits: [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md) |
 
 ## Scope
 
-- The caps bound what any agent can move. The model sorts payments inside the caps and explains
-  each one; a patient attacker who mimics normal payments stays within the caps, by design.
+- The rules bound what anyone can move. A model triages inside them; a patient attacker who mimics
+  normal behaviour stays within the rules, by design.
+- The lending pool is a demo: its collateral token has no value, its price is set by a council
+  (a simulated oracle), and there is no liquidation.
 - The wallet model is trained on synthetic data (91.3% test, 87.2% on a shifted set).
-- Models are public, which is what makes every decision replayable. A fee pays for counted use;
-  the free reads stay open.
+- Models and benchmark cases are public, which is what makes every decision replayable; a
+  benchmark score is evidence on known cases, not a held-out result.
 
 ## Repository
 
 ```
 gno/p/xorealm/gm/              engine: Parse, Eval, Hash (no state)
-gno/p/xorealm/guard/           limits, wallet features, triage policy, replay
-gno/r/xorealm/hub/             Model Hub: upload, listings, test cases, Use + fees
+gno/p/xorealm/guard/           breaker, hold queue, tighten-only Gate, shadow, timelocked switch, presets,
+                               wallet limits + features + policy, replay
+gno/r/xorealm/hub/             Model Hub: upload, listings, test cases, benchmarks, Use + fees
+gno/r/xorealm/apps/lending/    lending pool demo on guard v2
 gno/r/xorealm/apps/vault/      agent vault on guard + Hub
 gno/r/xorealm/apps/tictactoe/  tic-tac-toe vs the Hub's game model
 gno/r/xorealm/apps/digits/     digit reader on the Hub's vision model

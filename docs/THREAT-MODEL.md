@@ -91,3 +91,22 @@ features, so an absent owner makes the model more careful.
   missing credit are each rejected with a named message, and the whole transaction reverts.
 - **Bounded work.** Listings are size-capped and checked before work; `SelfTest` runs a bounded
   batch; `ByTag` pages are at most 50 with offset at most 1,000; Render never evaluates a model.
+
+## Guard v2 and the lending demo (15 Dec)
+
+- **The rules decide; the model only tightens.** `guard.Gate` returns the stricter of the rule
+  verdict and the model's; a model that returns the wrong number of scores counts as REVIEW. A
+  compromised or wrong model can hold or refuse more, never pay out more than the rules allow.
+- **A new model needs notice.** `guard.Switch` makes a proposed model live only `Delay` blocks
+  later (lending: 100 blocks) and the realm emits the proposal, so users can see it coming.
+  Removing the model is timelocked too, since removal loosens.
+- **The breaker bounds damage per window.** Borrow outflow per hour, a price move within the hour
+  (measured against the last known price, so a jump after a quiet hour still counts) and
+  utilisation after withdrawals each pause new borrows until the council resumes. Repay and
+  withdrawals are never blocked.
+- **Who can grief it.** Anyone with enough collateral can trip the outflow breaker by asking for
+  more than the window has left; that is the point of a breaker, and the council resumes it. A
+  benchmark's abandoned scoring runs give up their slot after 1,000 idle blocks.
+- **Demo limits.** The lending collateral has no value and its price is set by the council (a
+  simulated oracle); there is no liquidation. The library's presets for perps and swaps are tested
+  but not deployed as apps.

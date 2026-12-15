@@ -80,11 +80,12 @@
 </head>
 <body>
 <main>
-  <h1>XORealm: publish an AI model once, use it from any realm.</h1>
-  <p class="lede">A marketplace for on-chain AI models on gno.land. Every model is pinned by SHA-256, carries its own
-    test cases, and runs inside the chain; every answer on this page is a free, read-only query anyone can replay.</p>
+  <h1>XORealm: AI guards for anything on gno.land that moves money.</h1>
+  <p class="lede">A guard library where the model can only make a protocol's rules stricter, and a Model Hub that supplies
+    the models, pinned by SHA-256 and proven on shared benchmarks. Every answer on this page is a free, read-only query anyone can replay.</p>
   <nav>
     <button class="on" data-tab="tab-hub">Model Hub</button>
+    <button data-tab="tab-lend">Lending (guard)</button>
     <button data-tab="tab-vault">Agent vault</button>
     <button data-tab="tab-ttt">Tic-tac-toe</button>
     <button data-tab="tab-digits">Digits</button>
@@ -93,6 +94,13 @@
   <section class="tab" id="tab-hub">
     <p class="muted">Each card is a model on the Hub. <em>Run SelfTest</em> runs the creator's test cases through the on-chain engine, so the claimed accuracy is something you check, not trust.</p>
     <div class="cards" id="models"></div>
+  </section>
+
+  <section class="tab" id="tab-lend" hidden>
+    <p class="muted">A lending pool on the guard library: every borrow passes the lending rules and the breaker, then a model that can only tighten the verdict. A price crash, a fast drain or high utilisation pauses new borrows; repay and withdrawals always go through. The collateral is a demo token with a council-set price.</p>
+    <div class="row"><button id="l-load" class="primary">Read the pool</button></div>
+    <div id="l-pool" class="status"></div>
+    <div id="l-receipts" style="margin-top:12px"></div>
   </section>
 
   <section class="tab" id="tab-vault" hidden>
@@ -119,7 +127,7 @@
   </section>
 
   <section class="tab" id="tab-digits" hidden>
-  <p class="lede">A binary neural net (784 → 512 → 10, 55 KB, 97.45% on MNIST) on the Model Hub reads your drawing inside a
+  <p class="lede">A binary neural net (784 → 1024 → 1024 → 10, 243 KB, 98.34% on MNIST) on the Model Hub reads your drawing inside a
     gno.land realm with a free, read-only query.</p>
   <div class="grid">
     <section class="panel">
@@ -169,10 +177,10 @@
         </select>
       </label>
       <label>XORealm realms (base path)
-        <input id="base" value="gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm" spellcheck="false">
+        <input id="base" value="gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v2c" spellcheck="false">
       </label>
       <label>Digits realm
-        <input id="realm" value="gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/apps/digits" spellcheck="false">
+        <input id="realm" value="gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v2c/apps/digits" spellcheck="false">
       </label>
     </div>
   </details>

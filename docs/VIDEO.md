@@ -1,19 +1,20 @@
 # Demo video: script and shot list (2 min 30 s)
 
 Silent screen capture with captions works; a voice-over can read the captions as written.
-Record on mainnet if it is live, otherwise on Onyx testnet. Keep the browser at 1280x800.
+Record on mainnet if it is live, otherwise on Onyx testnet (release v2c). Keep the browser at 1280x800.
 
 | Time | Shot | Caption |
 |---|---|---|
-| 0:00-0:12 | README top on GitHub | "XORealm: publish an AI model once on gno.land, and any app can use it, verifiably." |
-| 0:12-0:35 | gnoweb Hub home: the model table (title, tag, uses, fee); open the tic-tac-toe model page | "The Model Hub. Each model has a listing, a SHA-256 pin, test cases on-chain, a usage count and an optional fee." |
-| 0:35-0:48 | terminal: `hub.SelfTest(2, 0, 32)` returns `6 6` | "Check a model's claims yourself: its test cases run on-chain, free." |
-| 0:48-0:58 | the "Call it from your realm" snippet on the model page | "Using a model from your realm takes a few lines." |
-| 0:58-1:20 | tic-tac-toe game page: the SVG board and move list; play a move; the AI answers in the same transaction | "Example 1: tic-tac-toe against a trained net. It never loses, checked against every possible game." |
-| 1:20-1:30 | terminal: `tictactoe.Replay(1, 2)` returns `ok` | "Every AI move replays to the same scores." |
-| 1:30-1:55 | gnoweb vault dashboard, then the held REVIEW receipt: scores, features that fired, the counterfactual | "Example 2: an agent wallet. Hard limits decide what is possible; the model holds unusual payments for the owner and explains why." |
-| 1:55-2:10 | web page: draw a 3, press *Read it on-chain*; scores appear | "Example 3: draw a digit; a 784-512-10 net reads it inside the realm." |
-| 2:10-2:20 | terminal: `scenario.py` line "hub.Finish on tampered bytes ... hash mismatch" | "Change one bit of a model and the Hub refuses it." |
-| 2:20-2:30 | docs/CLAIMS.md table | "Every claim maps to a check you can run. Built on gno.land." |
+| 0:00-0:12 | README top on GitHub | "XORealm: AI guards for anything on gno.land that moves money. The model can only make the rules stricter." |
+| 0:12-0:30 | `docs/GUARD.md` section list: breaker, hold queue, tighten-only hook, shadow, timelocked switch, presets | "A library any lending pool, perps market, swap or game can import." |
+| 0:30-0:55 | gnoweb lending page: breaker PAUSED after the 30% simulated crash; the refused receipt | "A price crash trips the breaker. The next borrow is refused, and the receipt says why." |
+| 0:55-1:10 | lending page after `Resume`: the next borrow is paid | "The council resumes; borrowing works again. Repay was never blocked." |
+| 1:10-1:25 | lending page: "Pending switch: hub model N at height H" | "A new model goes live only after a notice period, announced on-chain." |
+| 1:25-1:45 | Hub home, then `:bench/1`: the leaderboard (tic-tac-toe 8/8) | "Protocols pick models on shared benchmarks, scored on-chain by anyone." |
+| 1:45-1:55 | terminal: `hub.SelfTest(3, 0, 3)` returns `3 3` | "Check any model's claims yourself, free." |
+| 1:55-2:10 | web page: draw a digit, press *Read it on-chain*; scores appear | "Models are real neural nets: a 784-1024-1024-10 net reads digits at 98.34%, inside the realm." |
+| 2:10-2:20 | tic-tac-toe game page | "A game model that never loses, checked against every possible game." |
+| 2:20-2:30 | docs/CLAIMS.md table | "451 mutants caught, 46 live steps with transaction hashes. Every claim maps to a check you can run." |
 
+Before recording the 1:10 shot, the council proposes the wallet net (hub model 1: 8 input bytes, 3 scores) with `lending.ProposeModel(1)`.
 Commands for the terminal shots are printed by `tools/scenario.py` and on each model, game and receipt page.

@@ -76,3 +76,25 @@ Onyx testnet, 15 Dec 2026: the Hub and the apps (`tools/deploy.py`, `tools/scena
 | apps/tictactoe `NewGame` / `Move` (X + the AI's reply) | 7.1M / 19.5M - 20.7M |
 
 Realm-level deltas from `gno test` probes: one tic-tac-toe `Move` 6,065,105 gas (`TestGasMove` - `TestGasMoveBase`); one digits `Record` with the 512 net 32,757,347 gas (`TestGasRecord` - `TestGasRecordBase`).
+
+## Onyx release v2c (15 Dec): full-tx gas and storage, measured
+
+Storage on Onyx costs 100 ugnot per byte of storage delta, held as a deposit. Every number below is
+from a transaction in `docs/evidence-onyx-v2.json`, `build/deploy-onyx-v2c.json` or the upload logs.
+
+| Call | Full-tx gas on Onyx |
+|---|---|
+| addpkg gm / guard / hub | 29.8M / 50.9M / 52.6M |
+| addpkg apps/vault / tictactoe / digits / lending | 45.7M / 16.1M / 11.9M / 25.5M |
+| hub `Finish`, digit net 784-1024-1024-10 (242,989 B) | 1,537.7M; storage +1,215,601 B = a 121.56 GNOT deposit |
+| hub `AddTest`, 1024 digit net / `SetListing` | 157.7M - 158.1M / 34.4M |
+| apps/digits `Record` (1024 net, counted hub `Use`) | 163.1M |
+| hub `PostBenchmark` / `Seal` / `Score` (8 tic-tac-toe cases in one batch) | 7.0M / 6.3M / 52.4M |
+| apps/lending `Supply` / `Borrow` ALLOW / `Borrow` refused by the breaker / `SimCrash` / `Repay` | 7.4M / 12.9M - 13.2M / 11.1M / 7.3M / 7.1M |
+| apps/tictactoe `Move` (X + the AI's reply) | 19.9M - 21.0M |
+
+Engine load (`gm.Parse`) after the 64x64 bit transpose (15 Dec): a 55 KB net 1,227M -> 337M gas,
+which is what lets the 243 KB net load in one `Finish` under the 3B block limit. In `gno test`, one
+digits `Record` with the 1024 net costs about 126.8M (`TestGasRecord` - `TestGasRecordBase`, was 32.8M
+with the 512 net). Test GNOT spent on the v2c release: about 100 for the seven packages, 4.8 for the
+wallet model, 11.3 for tic-tac-toe, about 124 for the 1024 digit net.

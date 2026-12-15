@@ -166,3 +166,30 @@ $("t-new").addEventListener("click", () => { board = Array(9).fill(0); over = fa
 drawBoard();
 
 loadHub();
+
+// ---- Lending (guard v2) ----
+async function loadLend() {
+  const lend = realm("apps/lending");
+  $("l-pool").textContent = "Reading the pool…";
+  try {
+    const [sup, bor, util, price, paused, why] = values(await qeval(`${lend}.Pool()`));
+    const g = (u) => (Number(u) / 1e6).toFixed(2) + " GNOT";
+    $("l-pool").innerHTML = `Supplied ${g(sup)} · borrowed ${g(bor)} · utilisation ${(Number(util) / 100).toFixed(2)}% · XDEMO price ${esc(price)} ugnot per 1000 units<br>` +
+      (paused === "true" ? `<strong>Breaker PAUSED</strong>: ${esc(why)}. New borrows are refused until the council resumes.` : "Breaker running.");
+    const rows = [];
+    for (let n = 1; n <= 64; n++) {
+      let r;
+      try { r = values(await qeval(`${lend}.Receipt(${n})`)); } catch (e) { break; }
+      const [verdict, outcome, reason, model] = r;
+      rows.push(`<tr><td>${n}</td><td><span class="tag">${esc(verdict)}</span></td><td>${esc(outcome)}</td><td>${esc(reason)}</td><td>${model === "0" ? "rules only" : "hub model " + esc(model)}</td></tr>`);
+    }
+    $("l-receipts").innerHTML = rows.length
+      ? `<table><tr><th>#</th><th>Verdict</th><th>Outcome</th><th>Why</th><th>Model</th></tr>${rows.reverse().join("")}</table>` +
+        `<pre>${esc(replayCmd(`${lend}.Receipt(1)`))}</pre>`
+      : `<p class="muted">No borrows yet.</p>`;
+  } catch (e) {
+    $("l-pool").textContent = "Could not read the pool: " + e.message;
+  }
+}
+$("l-load").addEventListener("click", loadLend);
+
