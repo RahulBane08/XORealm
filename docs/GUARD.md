@@ -55,3 +55,67 @@ Decided after Codex design round 1 (`build/codex-guard-design.txt`):
 - The `Model` closure is call-local (captures the resolved model ID), never stored in State.
 - The realm keeps `Replay(id, n)` and its exact output; the public verifier re-hashes the hub's raw bytes against the receipt's sha before evaluating.
 - Built 15 Dec: fields exported instead of accessors (simpler; tests seed `Week`/`Hist` directly).
+
+## Guard v2 (15 Dec): building blocks for any protocol that moves money
+
+One rule runs through all of it: **the model can only tighten.** The protocol's own rules give a verdict; a model may raise it (ALLOW -> REVIEW/BLOCK, REVIEW -> BLOCK), never lower it. Flows that must always go through (repay, deposit, closing a position, liquidation) are never refused by a breaker, because a breaker that blocks them would brick the protocol.
+
+Typical call order in a realm: preset check (rule verdict) -> `Gate`/`GateShadow` (model) -> on REVIEW `HoldQueue.Add`, on ALLOW pay and commit the outflow -> store scores, verdicts and the shadow run in the receipt.
+
+### Breaker (`breaker.gno`)
+```go
+func NewBreaker(window, step, maxOut, maxMoveBps int64) *Breaker // window/step <= 256 buckets; 0 = rule off
+func (b *Breaker) Out(amount, t int64) string    // "" and recorded, or refused; over the window limit -> trips, not recorded
+func (b *Breaker) Record(amount, t int64) string // already happened: always recorded; over the limit -> trips
+func (b *Breaker) Price(p, t int64) string       // trips when (hi-lo)/lo in the window > maxMoveBps; 0 < p <= 2^42
+func (b *Breaker) Trip(reason string, t int64)   // by hand (owner, council, model)
+func (b *Breaker) Resume(t int64)                // outflow keeps counting; the price window restarts
+```
+A sliding window of `window/step` buckets: an amount stops counting between `window-step` and `window` seconds after it left. Time may not go back. Exactly at a limit is allowed; one over trips. The caller must not panic after a trip, or the trip is reverted with it. Who may Resume is the realm's decision.
+
+### Hold queue (`hold.gno`)
+```go
+func NewHoldQueue(ttl int64, cap int) *HoldQueue // cap <= 64
+func (q *HoldQueue) Add(to string, amount, ref, t int64) (id int64, expired []Hold) // panics "hold: queue full"; call Full before it
+func (q *HoldQueue) Take(id, t int64) Hold   // approve; panics on an expired hold
+func (q *HoldQueue) Cancel(id int64) Hold    // live or expired
+func (q *HoldQueue) Sweep(t int64) []Hold    // removes and returns expired holds, oldest to newest (mark their receipts)
+func (q *HoldQueue) LiveSum(t int64) int64   // count it against the balance, or approvals can overdraw
+```
+Generalises the vault's single pending slot. A hold is live while `t - Created < TTL`; IDs start at 1 and are never reused.
+
+### Tighten-only hook (`tighten.gno`)
+```go
+func Tighten(rule, model int) int // the stricter verdict; panics outside ALLOW..BLOCK
+func Gate(rule int, m Model, feat string, p Policy) (scores []int, modelV, final int)
+```
+A BLOCK rule does not run the model (`modelV = NotRun`, no eval gas). Scores that are not 3 long count as REVIEW. A policy (nil = `Decide`) that answers outside the verdicts panics, which refuses the transaction. A grid test over 2,058 rule/score cases checks `final >= rule` and `final >= modelV`.
+
+### Shadow model (`shadow.gno`)
+```go
+func GateShadow(rule int, live, shadow Model, feat string, p Policy) (scores []int, modelV, final int, sh ShadowRun)
+func (t *ShadowTally) Add(final int, sh ShadowRun) // N, Agree, Stricter, Looser, Failed
+```
+The shadow runs on every decision, BLOCK rules included, and never changes `final` (grid test, 768 cases). `sh.Would = Tighten(rule, shadow verdict)` is what the outcome would have been. A shadow that panics is recorded as `Failed` and the payment goes on. **Limit:** a shadow that runs out of gas cannot be recovered from, so a realm shadows only models whose eval gas it has measured.
+
+### Timelocked model switch (`switch.gno`)
+```go
+func NewSwitch(live ModelRef, delayBlocks int64, rlm realm) *Switch // rlm = the realm's own cur
+func (s *Switch) Propose(m ModelRef, h int64) // live from h+Delay; event ModelSwitchProposed
+func (s *Switch) Cancel(h int64)              // before activation; event ModelSwitchCancelled
+func (s *Switch) Apply(h int64) bool          // call before each decision; event ModelSwitched
+func (s *Switch) Current(h int64) ModelRef    // the model live at h, applied or not
+```
+`ModelRef` is the hub ID plus the sha256, so a reused ID cannot slip in another model. Removing the model is a switch too (removal loosens, since a model only tightens). Delay is fixed at creation (at most 10,000,000 blocks). The events carry the guard package's `pkg_path`, shared by every protocol, so each one also carries `realm`, taken from the `cur` given to `NewSwitch`; a `cur` that is not the caller's own is refused ("switch: spoofed realm").
+
+### Presets (`presets.gno`)
+| Preset | Rule verdicts | Breaker |
+|---|---|---|
+| `Lending` | per-borrow cap; liquidity; utilisation after the borrow > review -> REVIEW, > max -> BLOCK | borrow outflow per window (`Borrow` judges, `CommitBorrow` records); `Observe(borrowed, supplied)` trips on utilisation over max |
+| `Perps` | position after the open > review -> REVIEW, > cap -> BLOCK | liquidated notional per window (`Liquidation` never refuses, trips "liquidation burst"); mark-price move (`Mark`) |
+| `Swaps` | trade size vs the input reserve > review -> REVIEW, > max -> BLOCK; empty pool | `Executed(out, price)` records the output per window and the post-trade price (price impact over the window) |
+
+Basis-point checks compare exact 128-bit products (`math/bits.Mul64`), so large reserves do not overflow. Lending's `Borrow` must come after the collateral check: a borrow that would take the window over its limit trips the breaker.
+
+### Verification (15 Dec)
+Guard suite green: boundary tests for every limit (exactly at it allowed, one over refused), two filetests (switch events, spoofed realm). `tools/mutate.py guard`: 175/175 mutants RED. Eval gas of v2 calls not measured yet.

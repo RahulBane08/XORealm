@@ -1,6 +1,6 @@
 package guard
 
-// Circuit breaker (guard v2). A Breaker pauses a protocol when, inside a
+// Breaker (guard v2). A Breaker pauses a protocol when, inside a
 // sliding window, either the total outflow or the price move exceeds a set
 // rate. Once tripped it refuses every outflow until Resume. Who may call
 // Resume (owner, council, timelock) is the realm's decision: this package
