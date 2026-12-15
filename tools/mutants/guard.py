@@ -90,4 +90,17 @@ MUTANTS = [
     ("a zero ttl is refused", "hold.gno", "if ttl <= 0 {", "if ttl < 0 {", None),
     ("a zero cap is refused", "hold.gno", "if cap <= 0 ||", "if cap < 0 ||", None),
     ("the cap is capped", "hold.gno", "cap > MaxHolds {", "cap > MaxHolds+1 {", None),
+    # tighten-only hook (guard v2, S3c)
+    ("tighten returns the stricter verdict", "tighten.gno", "if model > rule {", "if model < rule {", None),
+    ("tighten never takes a looser model", "tighten.gno", "if model > rule {", "if true {", None),
+    ("tighten checks the rule verdict", "tighten.gno", "\tcheckVerdict(rule)\n\tcheckVerdict(model)", "\tcheckVerdict(model)", None),
+    ("tighten checks the model verdict", "tighten.gno", "\tcheckVerdict(rule)\n\tcheckVerdict(model)", "\tcheckVerdict(rule)", None),
+    ("a verdict below ALLOW is refused", "tighten.gno", "v < Allow ||", "v < Allow-1 ||", None),
+    ("a verdict above BLOCK is refused", "tighten.gno", "v > Block {", "v > Block+1 {", None),
+    ("gate checks the rule verdict", "tighten.gno", "\tcheckVerdict(rule)\n\tif rule == Block", "\tif rule == Block", None),
+    ("a BLOCK rule skips the model", "tighten.gno", "if rule == Block || m == nil {", "if m == nil {", None),
+    ("malformed scores count as REVIEW", "tighten.gno", "return scores, Review, Tighten(rule, Review)", "return scores, Allow, rule", None),
+    ("only 3 scores are well formed", "tighten.gno", "if len(scores) != 3 {", "if len(scores) < 3 {", None),
+    ("gate tightens the rule with the model", "tighten.gno", "return scores, modelV, Tighten(rule, modelV)", "return scores, modelV, modelV", None),
+    ("the default policy is Decide", "tighten.gno", "\t\tp = Decide\n", "\t\tp = func([]int, string) int { return Allow }\n", None),
 ]
