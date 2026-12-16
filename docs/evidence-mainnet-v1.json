@@ -1,0 +1,387 @@
+{
+ "net": "mainnet",
+ "steps": [
+  {
+   "step": "models published on the hub",
+   "result": "wallet=1 tictactoe=2 digits=3"
+  },
+  {
+   "step": "qeval hub.SelfTest(wallet)",
+   "result": "(6 int) (6 int)"
+  },
+  {
+   "step": "qeval hub.SelfTest(tictactoe)",
+   "result": "(6 int) (6 int)"
+  },
+  {
+   "step": "qeval hub.SelfTest(digits)",
+   "result": "(3 int) (3 int)"
+  },
+  {
+   "step": "digits.Record (label 7)",
+   "ok": true,
+   "tx": "rEfNfgGTc22ON3PhvKsRi84k7s3PGJ+rR3ZPEXWfXbw=",
+   "height": 2332954,
+   "gas_used": 163240935,
+   "gas_wanted": 300000000,
+   "storage_delta": 1945,
+   "error": null,
+   "data": "3 int"
+  },
+  {
+   "step": "qeval digits.Classify replay",
+   "result": "(\"class=7 scores=-50,24,-1,8,-41,-44,-105,188,-61,-3 model=2a337252f7eea86c151d0939e34e8ca1294cc7057f2ec4ec5df94b413732f732\" string)",
+   "receipt": 3,
+   "matches": true
+  },
+  {
+   "step": "hub.Finish on tampered bytes",
+   "expected": "rejected: hub: hash mismatch",
+   "rejected": true,
+   "ok": false,
+   "tx": null,
+   "height": 0,
+   "gas_used": 5187429,
+   "gas_wanted": 60000000,
+   "storage_delta": null,
+   "error": "hub: hash mismatch | msg:0,success:false,log:--= Error =--",
+   "data": null
+  },
+  {
+   "step": "vault.Create",
+   "vault": 2,
+   "ok": true,
+   "tx": "pTxDxVfTi/gAy5GAceu/VytKiNHn8RrKl4fDGE8oLsc=",
+   "height": 2332959,
+   "gas_used": 14816240,
+   "gas_wanted": 30000000,
+   "storage_delta": 96426,
+   "error": null,
+   "data": "2 int"
+  },
+  {
+   "step": "vault.Deposit 30 GNOT",
+   "ok": true,
+   "tx": "L9HAFVVxJG0kObnV56k1NWldebIznFwD4wvGv/ZkQZI=",
+   "height": 2332960,
+   "gas_used": 9580968,
+   "gas_wanted": 30000000,
+   "storage_delta": 48,
+   "error": null,
+   "data": null
+  },
+  {
+   "step": "vault.ConfirmRecipient rec1",
+   "ok": true,
+   "tx": "yltoTGWC+LV5Q2vvWdW1bi0huskLy41syuS0XGVzu30=",
+   "height": 2332961,
+   "gas_used": 9576290,
+   "gas_wanted": 30000000,
+   "storage_delta": 415,
+   "error": null,
+   "data": null
+  },
+  {
+   "step": "Preview picks the ordinary payment",
+   "result": "ALLOW at 500000 ugnot to rec1"
+  },
+  {
+   "step": "agent pays confirmed recipient",
+   "verdict": "ALLOW",
+   "ok": true,
+   "tx": "Z5TJ3FHqxsJWoNR7WdeOzjFrAej/0CMHYsQpWo3jQg8=",
+   "height": 2332962,
+   "gas_used": 34887051,
+   "gas_wanted": 60000000,
+   "storage_delta": 5167,
+   "error": null,
+   "data": "\"ALLOW\" string\n1 int"
+  },
+  {
+   "step": "Preview picks the unusual payment",
+   "result": "REVIEW at 4000000 ugnot to rec2"
+  },
+  {
+   "step": "agent pays a new address, large",
+   "verdict": "REVIEW",
+   "ok": true,
+   "tx": "9qrGGdmpvxRErXiurqT9/2hsoeSVAm63oxNaqbK/T7Y=",
+   "height": 2332964,
+   "gas_used": 33594965,
+   "gas_wanted": 60000000,
+   "storage_delta": 2858,
+   "error": null,
+   "data": "\"REVIEW\" string\n2 int"
+  },
+  {
+   "step": "owner approves the held payment",
+   "ok": true,
+   "tx": "SM5ayzs+we9qIgI/Hd5oaeKj1WW1UXTtB74o6c5n2gg=",
+   "height": 2332965,
+   "gas_used": 24743548,
+   "gas_wanted": 60000000,
+   "storage_delta": -262,
+   "error": null,
+   "data": null
+  },
+  {
+   "step": "qeval vault.Replay(2, 1)",
+   "result": "(\"verdict=ALLOW scores=12,7,-15\" string)"
+  },
+  {
+   "step": "qeval hub.Eval(wallet, features)",
+   "result": "(\"class=0 scores=12,7,-15 model=a7019cd2970016d5cdf4bd6973f1f8adc7570bdb28ed331981b4c0891621ea8f\" string)"
+  },
+  {
+   "step": "qeval vault.Replay(2, 2)",
+   "result": "(\"verdict=REVIEW scores=6,11,-13\" string)"
+  },
+  {
+   "step": "qeval hub.Eval(wallet, features)",
+   "result": "(\"class=1 scores=6,11,-13 model=a7019cd2970016d5cdf4bd6973f1f8adc7570bdb28ed331981b4c0891621ea8f\" string)"
+  },
+  {
+   "step": "qeval vault.Status",
+   "result": "(25500000 int64) (4500000 int64) (0 int) (false bool) (false bool)"
+  },
+  {
+   "step": "tictactoe.NewGame",
+   "game": 1,
+   "ok": true,
+   "tx": "QyNytZL+MHGFZazTb94tqgtbulAgEwj6GemuNckbWAk=",
+   "height": 2332968,
+   "gas_used": 7693183,
+   "gas_wanted": 20000000,
+   "storage_delta": 2865,
+   "error": null,
+   "data": "1 int"
+  },
+  {
+   "step": "tictactoe.Move X=0",
+   "ai": 4,
+   "state": "your move",
+   "ok": true,
+   "tx": "ecMeVoG/Ar3Cx1n9giEMK8M9iYEqdwvGxldarDFhD8k=",
+   "height": 2332969,
+   "gas_used": 20067626,
+   "gas_wanted": 60000000,
+   "storage_delta": 4226,
+   "error": null,
+   "data": "4 int\n\"your move\" string"
+  },
+  {
+   "step": "qeval tictactoe.Replay(1, 2)",
+   "result": "(\"ok cell=4 scores=-66,6,0,-5,20,-12,-22,10,1\" string)"
+  },
+  {
+   "step": "tictactoe.Move X=1",
+   "ai": 2,
+   "state": "your move",
+   "ok": true,
+   "tx": "QHVgHMt7J756Ory58sc75n7oXqLai+3V/rkUWj82vWA=",
+   "height": 2332971,
+   "gas_used": 20756795,
+   "gas_wanted": 60000000,
+   "storage_delta": 1909,
+   "error": null,
+   "data": "2 int\n\"your move\" string"
+  },
+  {
+   "step": "qeval tictactoe.Replay(1, 4)",
+   "result": "(\"ok cell=2 scores=-14,-44,56,15,-68,16,2,10,9\" string)"
+  },
+  {
+   "step": "tictactoe.Move X=3",
+   "ai": 6,
+   "state": "the AI won",
+   "ok": true,
+   "tx": "KuQiHrvs6yhw9vFpAwxkMlndDLJJLKawnHL5tH5ZhnQ=",
+   "height": 2332973,
+   "gas_used": 21198492,
+   "gas_wanted": 60000000,
+   "storage_delta": 1909,
+   "error": null,
+   "data": "6 int\n\"the AI won\" string"
+  },
+  {
+   "step": "qeval tictactoe.Replay(1, 6)",
+   "result": "(\"ok cell=6 scores=-21,-19,-27,-12,-27,33,67,19,16\" string)"
+  },
+  {
+   "step": "game over",
+   "result": "the AI won",
+   "board": "XXOXO.O.."
+  },
+  {
+   "step": "qeval hub.Uses(wallet)",
+   "result": "(2 int)"
+  },
+  {
+   "step": "qeval hub.Uses(tictactoe)",
+   "result": "(3 int)"
+  },
+  {
+   "step": "qeval hub.Uses(digits)",
+   "result": "(3 int)"
+  },
+  {
+   "step": "hub.PostBenchmark (game, 8 cases)",
+   "bench": 1,
+   "ok": true,
+   "tx": "LOBaUHhPSNEJHChBKNC8lc/C1mcrjEbccWa8tD5lPRI=",
+   "height": 2332975,
+   "gas_used": 7161338,
+   "gas_wanted": 30000000,
+   "storage_delta": 3419,
+   "error": null,
+   "data": "1 int"
+  },
+  {
+   "step": "hub.Seal",
+   "ok": true,
+   "tx": "6fxEIGS6J4Qvn9oyhAkTy88xcFBnbthnEb57rNyPpWM=",
+   "height": 2332984,
+   "gas_used": 6578099,
+   "gas_wanted": 30000000,
+   "storage_delta": null,
+   "error": null,
+   "data": null
+  },
+  {
+   "step": "hub.Score(tictactoe) by another account",
+   "result": "8 int 8 int 8 int true bool",
+   "ok": true,
+   "tx": "cXzxC/KASNE2bxAe90E2I+0zFi3Ucowlk1RNJ/KoGZY=",
+   "height": 2332985,
+   "gas_used": 52563071,
+   "gas_wanted": 200000000,
+   "storage_delta": 2998,
+   "error": null,
+   "data": "8 int\n8 int\n8 int\ntrue bool"
+  },
+  {
+   "step": "qeval hub.Leaderboard",
+   "result": "(slice[(2 int)] []int)"
+  },
+  {
+   "step": "lending.Supply 20 GNOT (council)",
+   "ok": true,
+   "tx": "DSO4aWyPOtQQFry9v3oEVF8wFsh0k97AxqN1+GPT0SA=",
+   "height": 2332986,
+   "gas_used": 7447449,
+   "gas_wanted": 30000000,
+   "storage_delta": 2045,
+   "error": null,
+   "data": null
+  },
+  {
+   "step": "lending.PostCollateral 1000 XDEMO",
+   "ok": true,
+   "tx": "wrV7dUdpLpTJJBjsh65CNZ73moV8/1hy5s3DFvMDJRc=",
+   "height": 2332988,
+   "gas_used": 6879585,
+   "gas_wanted": 30000000,
+   "storage_delta": 30,
+   "error": null,
+   "data": null
+  },
+  {
+   "step": "lending.Borrow 2 GNOT",
+   "verdict": "ALLOW",
+   "ok": true,
+   "tx": "AgPkDsEVSWzw8S3HBNDcIqIVXPhiGD60LECDK4V+JLc=",
+   "height": 2332989,
+   "gas_used": 12998864,
+   "gas_wanted": 60000000,
+   "storage_delta": 2000,
+   "error": null,
+   "data": "1 int\n\"ALLOW\" string"
+  },
+  {
+   "step": "lending.SimCrash 30% (council)",
+   "ok": true,
+   "tx": "bEFlfPQIllnF9tOtTOnC5lfmHmWP28JfJ/80thvJAXc=",
+   "height": 2332990,
+   "gas_used": 7422864,
+   "gas_wanted": 30000000,
+   "storage_delta": 75,
+   "error": null,
+   "data": null
+  },
+  {
+   "step": "qeval lending.Pool after the crash",
+   "result": "(20000000 int64) (2000000 int64) (1000 int64) (70000000 int64) (true bool) (\"breaker: price move over the window limit\" string)"
+  },
+  {
+   "step": "lending.Borrow 1 GNOT while paused",
+   "verdict": "BLOCK",
+   "ok": true,
+   "tx": "e+lAzzJYiu1awKWsAYsm+j9pGCKO5yYcphKXgDaxQzs=",
+   "height": 2332991,
+   "gas_used": 11179674,
+   "gas_wanted": 60000000,
+   "storage_delta": 1769,
+   "error": null,
+   "data": "2 int\n\"BLOCK\" string"
+  },
+  {
+   "step": "qeval lending.Receipt (why refused)",
+   "result": "(\"BLOCK\" string) (\"refused\" string) (\"breaker: paused (breaker: price move over the window limit)\" string) (0 int) (nil []int)"
+  },
+  {
+   "step": "lending.Resume (council)",
+   "ok": true,
+   "tx": "fXzJTQmoIk5LxGjLwY6G5KooOZ/KqEAExx4YFEWxsFw=",
+   "height": 2332992,
+   "gas_used": 6888986,
+   "gas_wanted": 30000000,
+   "storage_delta": 10,
+   "error": null,
+   "data": null
+  },
+  {
+   "step": "lending.Borrow 1 GNOT after resume",
+   "verdict": "ALLOW",
+   "ok": true,
+   "tx": "VsZ7TiOyR9t99B4HAUbSSPlLHJ/WQqgvEZr46j51hZc=",
+   "height": 2332993,
+   "gas_used": 13340428,
+   "gas_wanted": 60000000,
+   "storage_delta": 1705,
+   "error": null,
+   "data": "3 int\n\"ALLOW\" string"
+  },
+  {
+   "step": "lending.Repay 3 GNOT",
+   "ok": true,
+   "tx": "+uIu+C1/I5EWVE+YSySO5QTN8ivIY7CbnbaR9YhRqu0=",
+   "height": 2332994,
+   "gas_used": 7135825,
+   "gas_wanted": 30000000,
+   "storage_delta": null,
+   "error": null,
+   "data": null
+  },
+  {
+   "step": "qeval lending.Pool at the end",
+   "result": "(20000000 int64) (0 int64) (0 int64) (70000000 int64) (false bool) (\"\" string)"
+  },
+  {
+   "step": "lending.Withdraw 20000000 ugnot (council takes its supply back)",
+   "ok": true,
+   "tx": "KQiKYZyYY6n5EPl5p02pvl/l4OJ5qgEniseQhB9GJZg=",
+   "height": 2332996,
+   "gas_used": 9035203,
+   "gas_wanted": 30000000,
+   "storage_delta": 15,
+   "error": null,
+   "data": null
+  },
+  {
+   "step": "qeval lending.Pool, emptied",
+   "result": "(0 int64) (0 int64) (0 int64) (70000000 int64) (false bool) (\"\" string)"
+  }
+ ],
+ "finished": "2026-12-16T20:23:32Z",
+ "prefix": "v1"
+}

@@ -126,7 +126,7 @@ def call(log, key, pkg, fn, args=(), gas=10_000_000, send="", max_deposit="10000
     return r
 
 
-def send(log, key, to, amount_ugnot, gas=1_000_000):
+def send(log, key, to, amount_ugnot, gas=3_000_000):
     """Send ugnot from keyring key `key` to address `to`."""
     chain_id, remote = net()
     cmd = [GNOKEY, "maketx", "send", "-send", "%dugnot" % amount_ugnot, "-to", to,
