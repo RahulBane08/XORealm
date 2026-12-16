@@ -32,7 +32,7 @@ const (
 // sha never change; the listing text may be edited; supersedes is set once.
 type listing struct {
 	title, tag, desc, inFmt, labels, license string
-	supersedes                                int
+	supersedes                               int
 }
 
 // testCase is one (input, expected class) pair stored by the creator.
@@ -85,6 +85,7 @@ func validTag(s string) bool {
 // "hub: bad labels", "hub: bad license", "hub: bad supersedes",
 // "hub: supersedes is frozen".
 func SetListing(cur realm, id int, title, tag, desc, inputFormat, labelsCSV, license string, supersedes int) {
+	noFunds(cur)
 	caller := cur.Previous().Address()
 	e := owned(id, caller)
 	if len(title) == 0 || len(title) > MaxTitle {
@@ -185,6 +186,7 @@ func ByTag(tag string, offset, limit int) []int {
 // "hub: bad expected class", and the input's "gm: bad input hex" /
 // "gm: bad input length" (the case is run once to validate it).
 func AddTest(cur realm, id int, inputHex string, expected int) {
+	noFunds(cur)
 	e := owned(id, cur.Previous().Address())
 	k := key(id)
 	var ts []testCase
@@ -252,6 +254,7 @@ func SelfTest(id, from, n int) (passed, ran int) {
 // creator may call it. Panics: "hub: unknown model", "hub: not the creator",
 // "hub: bad fee".
 func SetFee(cur realm, id int, feeUgnot int64) {
+	noFunds(cur)
 	owned(id, cur.Previous().Address())
 	if feeUgnot < 0 || feeUgnot > MaxFee {
 		panic("hub: bad fee")
@@ -306,7 +309,7 @@ func Deposit(cur realm, forAddr address) {
 		panic("hub: send ugnot only")
 	}
 	c := Credit(forAddr)
-	if c+amt > MaxFee*1000 {
+	if amt > MaxFee*1000-c { // no overflow: credit <= the limit
 		panic("hub: credit limit")
 	}
 	credit.Set(forAddr.String(), c+amt)
@@ -316,6 +319,7 @@ func Deposit(cur realm, forAddr address) {
 // Withdraw returns amount of the caller's unused credit to the caller.
 // Panics: "hub: bad amount", "hub: credit too low".
 func Withdraw(cur realm, amount int64) {
+	noFunds(cur)
 	caller := cur.Previous().Address()
 	if amount <= 0 {
 		panic("hub: bad amount")
@@ -386,4 +390,14 @@ func Use(cur realm, id int, inputHex string, maxFee int64) ([]int, int) {
 	chain.Emit("ModelUsed", "id", strconv.Itoa(id), "caller", caller.String(),
 		"fee", strconv.FormatInt(fee, 10), "class", strconv.Itoa(class))
 	return scores, class
+}
+
+// noFunds refuses ugnot attached to a call that takes none. Coins sent with a
+// direct user call land in this realm, and no balance would record them.
+// Calls from other realms are not affected (their coins never reach here).
+// Panics: "hub: this call takes no ugnot".
+func noFunds(cur realm) {
+	if cur.Previous().IsUserCall() && len(unsafe.OriginSend()) > 0 {
+		panic("hub: this call takes no ugnot")
+	}
 }

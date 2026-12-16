@@ -130,6 +130,7 @@ func validSha(s string) bool {
 // "hub: too many models" (finished plus open uploads would exceed
 // MaxModelsPerUploader).
 func Begin(cur realm, name string, totalBytes int, sha256hex string) int {
+	noFunds(cur)
 	caller := cur.Previous().Address()
 	if !validName(name) {
 		panic("hub: bad name")
@@ -178,6 +179,7 @@ func pending(id int, caller address) *upload {
 // Panics: "hub: unknown upload", "hub: not the uploader",
 // "hub: empty chunk", "hub: upload exceeds declared size".
 func Append(cur realm, uploadID int, chunk []byte) int {
+	noFunds(cur)
 	u := pending(uploadID, cur.Previous().Address())
 	if len(chunk) == 0 {
 		panic("hub: empty chunk")
@@ -199,6 +201,7 @@ func Append(cur realm, uploadID int, chunk []byte) int {
 // "hub: upload incomplete", "hub: hash mismatch",
 // "hub: model already registered", and every gm.Parse panic ("gm: ...").
 func Finish(cur realm, uploadID int) int {
+	noFunds(cur)
 	caller := cur.Previous().Address()
 	u := pending(uploadID, caller)
 	if len(u.buf) != u.total {
@@ -230,6 +233,7 @@ func Finish(cur realm, uploadID int) int {
 // uploader may call it. Panics: "hub: unknown upload",
 // "hub: not the uploader".
 func Cancel(cur realm, uploadID int) {
+	noFunds(cur)
 	caller := cur.Previous().Address()
 	pending(uploadID, caller)
 	uploads.Remove(key(uploadID))

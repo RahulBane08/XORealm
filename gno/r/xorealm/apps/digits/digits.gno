@@ -15,6 +15,7 @@ package digits
 import (
 	"chain"
 	"chain/runtime"
+	"chain/runtime/unsafe"
 	"strconv"
 	"strings"
 
@@ -92,6 +93,7 @@ func useModel(cur realm, id int, in string) ([]int, int) {
 // "DigitRead" event and returns the receipt number. Anyone may call it.
 // Panics as Classify does.
 func Record(cur realm, inputHex string) int {
+	noFunds(cur)
 	checkInput(inputHex)
 	id := modelID()
 	scores, class := useModel(cur, id, inputHex)
@@ -206,4 +208,14 @@ func hexVal(c byte) int {
 		return int(c-'a') + 10
 	}
 	return 0
+}
+
+// noFunds refuses ugnot attached to a call that takes none. Coins sent with a
+// direct user call land in this realm, and no balance would record them.
+// Calls from other realms are not affected (their coins never reach here).
+// Panics: "digits: this call takes no ugnot".
+func noFunds(cur realm) {
+	if cur.Previous().IsUserCall() && len(unsafe.OriginSend()) > 0 {
+		panic("digits: this call takes no ugnot")
+	}
 }

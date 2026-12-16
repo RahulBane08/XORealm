@@ -14,6 +14,7 @@ package tictactoe
 import (
 	"chain"
 	"chain/runtime"
+	"chain/runtime/unsafe"
 	"strconv"
 	"strings"
 
@@ -168,6 +169,7 @@ func useModel(cur realm, id int, in string) []int {
 // NewGame starts a game for the caller, who plays X and moves first.
 // It returns the game ID. Panics: "tictactoe: model not on the hub".
 func NewGame(cur realm) int {
+	noFunds(cur)
 	m := model()
 	player := cur.Previous().Address()
 	id := int(ids.Next())
@@ -184,6 +186,7 @@ func NewGame(cur realm) int {
 // Panics: "tictactoe: unknown game", "tictactoe: not your game",
 // "tictactoe: game over", "tictactoe: bad cell", "tictactoe: cell taken".
 func Move(cur realm, gameID int, cell int) (int, string) {
+	noFunds(cur)
 	g := get(gameID)
 	if g.player != cur.Previous().Address() {
 		panic("tictactoe: not your game")
@@ -257,4 +260,14 @@ func check(m move, before [9]int, scores []int) string {
 		return "ok " + got
 	}
 	return "MISMATCH " + got
+}
+
+// noFunds refuses ugnot attached to a call that takes none. Coins sent with a
+// direct user call land in this realm, and no balance would record them.
+// Calls from other realms are not affected (their coins never reach here).
+// Panics: "tictactoe: this call takes no ugnot".
+func noFunds(cur realm) {
+	if cur.Previous().IsUserCall() && len(unsafe.OriginSend()) > 0 {
+		panic("tictactoe: this call takes no ugnot")
+	}
 }

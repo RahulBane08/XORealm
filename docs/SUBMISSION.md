@@ -60,7 +60,7 @@ hashes (docs/evidence-onyx-v2.json). Every claim maps to a re-runnable check in 
 
 **Scope.** Rules bound what anyone can move; a model triages inside them, and a patient attacker
 who mimics normal behaviour stays within the rules, by design (docs/THREAT-MODEL.md). The lending
-pool is a demo (valueless collateral, council-set price, no liquidation). Benchmark cases are
+pool is a demo (valueless collateral, council-set price, no liquidation), so only the council supplies. Benchmark cases are
 public, so a score is evidence on known cases.
 
 Built on gno.land.

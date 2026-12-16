@@ -65,6 +65,7 @@ func getBench(bid int) *benchmark {
 // "hub: bad title", "hub: bad input size", "hub: bad classes",
 // "hub: too many benchmarks".
 func PostBenchmark(cur realm, tag, title string, inBytes, classes int) int {
+	noFunds(cur)
 	caller := cur.Previous().Address()
 	if !validTag(tag) {
 		panic("hub: bad tag")
@@ -95,6 +96,7 @@ func PostBenchmark(cur realm, tag, title string, inBytes, classes int) int {
 // "hub: benchmark is sealed", "hub: too many cases", "hub: bad expected class",
 // "hub: bad input", "hub: duplicate case".
 func AddBenchCase(cur realm, bid int, inputHex string, expected int) {
+	noFunds(cur)
 	b := getBench(bid)
 	if b.creator != cur.Previous().Address() {
 		panic("hub: not the creator")
@@ -134,6 +136,7 @@ func isHex(s string) bool {
 // call it. Panics: "hub: unknown benchmark", "hub: not the creator",
 // "hub: benchmark is sealed", "hub: no cases".
 func Seal(cur realm, bid int) {
+	noFunds(cur)
 	b := getBench(bid)
 	if b.creator != cur.Previous().Address() {
 		panic("hub: not the creator")
@@ -158,6 +161,7 @@ func Seal(cur realm, bid int) {
 // "hub: leaderboard full" (100 runs and none stale; see RunTTL).
 // Choose n so that n model evals fit in one transaction's gas.
 func Score(cur realm, bid, mid, n int) (passed, ran, total int, done bool) {
+	noFunds(cur)
 	b := getBench(bid)
 	if !b.sealed {
 		panic("hub: benchmark not sealed")

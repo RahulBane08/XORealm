@@ -57,6 +57,16 @@ def rewrite_paths(text):
                   r"\g<1>%s/" % PREFIX, text)
 
 
+def address_of(key):
+    """The g1 address of keyring key `key` (from `gnokey list`; no secrets read)."""
+    out = subprocess.run([GNOKEY, "list"], capture_output=True, text=True).stdout
+    for line in out.splitlines():
+        m = re.match(r"\d+\. (\S+) \((\w+)\) - addr: (g1[0-9a-z]{38})", line)
+        if m and m.group(1) == key:
+            return m.group(3)
+    raise SystemExit("key %s not in the keyring" % key)
+
+
 def _passphrase():
     path = os.environ.get("XOREALM_PASSFILE",
                           os.path.join(HERE, "..", "..", "citadel-secrets", "keyring-passphrase.txt"))

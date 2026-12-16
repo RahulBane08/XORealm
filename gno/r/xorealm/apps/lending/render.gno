@@ -25,7 +25,7 @@ func ints(xs []int) string {
 func Render(_ string) string {
 	t, h := now(), height()
 	var b strings.Builder
-	b.WriteString("# XORealm lending demo\n\nA ugnot pool guarded by `p/xorealm/guard` v2: lending preset + breaker, a timelocked model that can only tighten, and a council review queue. Repay and withdrawals are never blocked. XDEMO collateral is a demo token with a council-set price; there is no liquidation.\n\n")
+	b.WriteString("# XORealm lending demo\n\nA ugnot pool guarded by `p/xorealm/guard` v2: lending preset + breaker, a timelocked model that can only tighten, and a council review queue. Repay and withdrawals are never blocked. XDEMO collateral is a demo token with a council-set price; there is no liquidation.\n\n**Demo pool.** Only the council supplies ugnot, because the collateral is free. Borrowing works while the council keeps cash in the pool; every request, refused or paid, leaves a receipt below.\n\n")
 	b.WriteString("| Pool | Value |\n|---|---|\n")
 	b.WriteString("| Supplied | " + ug(supplied) + " ugnot |\n| Borrowed | " + ug(borrowed) + " ugnot |\n")
 	b.WriteString("| Utilisation | " + ug(utilBps()/100) + "." + strings.Repeat("0", 2-len(ug(utilBps()%100))) + ug(utilBps()%100) + "% (review over " + ug(ReviewUtilBps/100) + "%, refuse over " + ug(MaxUtilBps/100) + "%) |\n")
@@ -68,7 +68,7 @@ func Render(_ string) string {
 			mv = guard.VerdictName(r.modelV) + " (" + ints(r.scores) + ")"
 		}
 		b.WriteString("| " + strconv.Itoa(r.no) + " | " + r.who.String() + " | " + ug(r.amount) + " | " + guard.VerdictName(r.rule) +
-			" | " + mv + " | " + guard.VerdictName(r.final) + " | " + explain(r) + " | " + r.outcome + " |\n")
+			" | " + mv + " | " + guard.VerdictName(r.final) + " | " + explain(r) + " | " + outcomeAt(r, t) + " |\n")
 	}
 	return b.String()
 }

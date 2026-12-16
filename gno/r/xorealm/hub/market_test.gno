@@ -296,3 +296,23 @@ func TestReviewFixes(cur realm, t *testing.T) {
 	Withdraw(cross(cur), 9)
 	uassert.False(t, credit.Has(payer.String()))
 }
+
+// the credit limit holds at the boundary and cannot be passed by an
+// amount large enough to overflow the sum
+func TestDepositCreditLimitBoundary(cur realm, t *testing.T) {
+	who := chain.PackageAddress("gno.land/r/test/limit")
+	lim := int64(MaxFee * 1000)
+	testing.SetRealm(testing.NewUserRealm(testutils.TestAddress("funder")))
+	testing.SetOriginSend(ugnot(1))
+	Deposit(cross(cur), who)
+	testing.SetOriginSend(ugnot(9223372036854775807))
+	uassert.AbortsWithMessage(t, cur, "hub: credit limit", func() { Deposit(cross(cur), who) })
+	testing.SetOriginSend(ugnot(lim))
+	uassert.AbortsWithMessage(t, cur, "hub: credit limit", func() { Deposit(cross(cur), who) })
+	testing.SetOriginSend(ugnot(lim - 1)) // exactly at the limit
+	Deposit(cross(cur), who)
+	uassert.Equal(t, lim, Credit(who))
+	testing.SetOriginSend(ugnot(1))
+	uassert.AbortsWithMessage(t, cur, "hub: credit limit", func() { Deposit(cross(cur), who) })
+	testing.SetOriginSend(nil)
+}

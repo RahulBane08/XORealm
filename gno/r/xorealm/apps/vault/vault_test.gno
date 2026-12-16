@@ -110,9 +110,9 @@ func TestReviewHoldsThenApprove(cur realm, t *testing.T) {
 	// a second proposal waits for the held one
 	uassert.AbortsWithMessage(t, cur, "vault: a payment is already held for review", func() { Propose(cross(cur), id, alice, gnot) })
 	// only the owner approves
-	uassert.AbortsWithMessage(t, cur, "vault: not the owner", func() { Approve(cross(cur), id) })
+	uassert.AbortsWithMessage(t, cur, "vault: not the owner", func() { Approve(cross(cur), id, heldNo(id)) })
 	testing.SetRealm(testing.NewUserRealm(owner))
-	Approve(cross(cur), id)
+	Approve(cross(cur), id, heldNo(id))
 	uassert.Equal(t, before+8*gnot, bal(bob))
 	_, outcome, _, _, _, _, _ := ReceiptInfo(id, n)
 	uassert.Equal(t, "approved by the owner and paid", outcome)
@@ -126,17 +126,17 @@ func TestReviewCancelAndExpiry(cur realm, t *testing.T) {
 	v, n := Propose(cross(cur), id, bob, 8*gnot)
 	urequire.Equal(t, "REVIEW", v)
 	testing.SetRealm(testing.NewUserRealm(owner))
-	Cancel(cross(cur), id)
+	Cancel(cross(cur), id, heldNo(id))
 	_, outcome, _, _, _, _, _ := ReceiptInfo(id, n)
 	uassert.Equal(t, "cancelled by the owner", outcome)
-	uassert.AbortsWithMessage(t, cur, "vault: nothing held for review", func() { Approve(cross(cur), id) })
+	uassert.AbortsWithMessage(t, cur, "vault: nothing held for review", func() { Approve(cross(cur), id, heldNo(id)) })
 
 	testing.SetRealm(testing.NewUserRealm(agent))
 	v, n = Propose(cross(cur), id, bob, 8*gnot)
 	urequire.Equal(t, "REVIEW", v)
 	hours(25) // past ReviewTTL
 	testing.SetRealm(testing.NewUserRealm(owner))
-	uassert.AbortsWithMessage(t, cur, "vault: held payment expired", func() { Approve(cross(cur), id) })
+	uassert.AbortsWithMessage(t, cur, "vault: held payment expired", func() { Approve(cross(cur), id, heldNo(id)) })
 	testing.SetRealm(testing.NewUserRealm(agent))
 	Propose(cross(cur), id, alice, gnot) // clears the expired hold
 	_, outcome, _, _, _, _, _ = ReceiptInfo(id, n)
@@ -153,7 +153,7 @@ func TestApproveRechecksCaps(cur realm, t *testing.T) {
 	// the owner pulls funds below the held amount; Approve must refuse
 	testing.SetRealm(testing.NewUserRealm(owner))
 	Withdraw(cross(cur), id, 40*gnot)
-	uassert.AbortsWithMessage(t, cur, "vault: insufficient balance", func() { Approve(cross(cur), id) })
+	uassert.AbortsWithMessage(t, cur, "vault: insufficient balance", func() { Approve(cross(cur), id, heldNo(id)) })
 }
 
 func TestHardLimits(cur realm, t *testing.T) {
@@ -242,7 +242,7 @@ func TestBusyLatch(cur realm, t *testing.T) {
 	uassert.AbortsWithMessage(t, cur, "vault: busy", func() { Propose(cross(cur), id, alice, gnot) })
 	testing.SetRealm(testing.NewUserRealm(owner))
 	uassert.AbortsWithMessage(t, cur, "vault: busy", func() { Withdraw(cross(cur), id, gnot) })
-	uassert.AbortsWithMessage(t, cur, "vault: busy", func() { Approve(cross(cur), id) })
+	uassert.AbortsWithMessage(t, cur, "vault: busy", func() { Approve(cross(cur), id, heldNo(id)) })
 	busy = false
 }
 
@@ -264,7 +264,7 @@ func TestCapBoundaries(cur realm, t *testing.T) {
 	v, _ := Propose(cross(cur), id, alice, 5*gnot) // exactly perTx
 	if v == "REVIEW" {
 		testing.SetRealm(testing.NewUserRealm(owner))
-		Approve(cross(cur), id)
+		Approve(cross(cur), id, heldNo(id))
 		testing.SetRealm(testing.NewUserRealm(agent))
 	}
 	urequire.True(t, v != "BLOCK", v)
@@ -310,7 +310,7 @@ func TestRender(cur realm, t *testing.T) {
 	v, n := Propose(cross(cur), id, bob, 8*gnot)
 	urequire.Equal(t, "REVIEW", v)
 	page := Render("vault/" + itoa(id))
-	for _, want := range []string{"# Vault " + itoa(id), "Payment held for your review", "$help&func=Approve&id=" + itoa(id),
+	for _, want := range []string{"# Vault " + itoa(id), "Payment held for your review", "$help&func=Approve&id=" + itoa(id) + "&receiptNo=",
 		"Paid in total (lifetime cap)", "data:image/svg+xml;base64,", alice.String(), ":vault/" + itoa(id) + "/receipt/" + itoa(n) + ")"} {
 		uassert.True(t, strings.Contains(page, want), "dashboard missing "+want)
 	}
@@ -339,7 +339,7 @@ func TestAgentChangeCancelsHeld(cur realm, t *testing.T) {
 	uassert.False(t, held)
 	_, outcome, _, _, _, _, _ := ReceiptInfo(id, n)
 	uassert.Equal(t, "cancelled: the agent was revoked", outcome)
-	uassert.AbortsWithMessage(t, cur, "vault: nothing held for review", func() { Approve(cross(cur), id) })
+	uassert.AbortsWithMessage(t, cur, "vault: nothing held for review", func() { Approve(cross(cur), id, heldNo(id)) })
 
 	SetAgent(cross(cur), id, agent, 86400)
 	testing.SetRealm(testing.NewUserRealm(agent))
@@ -493,4 +493,53 @@ func TestPaidModelDoesNotStall(cur realm, t *testing.T) {
 	uassert.Equal(t, u, hub.Uses(m))
 	testing.SetRealm(testing.NewUserRealm(address(up)))
 	hub.SetFee(cross(cur), m, 0)
+}
+
+// heldNo is the receipt number of vault id's held payment (0 when none).
+func heldNo(id int) int {
+	if p := get(id).pending; p != nil {
+		return p.receiptNo
+	}
+	return 0
+}
+
+// the owner approves the payment they reviewed, by receipt: if that one
+// expired and another took its place, nothing is paid
+func TestApproveIsBoundToTheReceipt(cur realm, t *testing.T) {
+	id := newVault(cur, t, 10, 30, 100, 10, 50)
+	payHistory(cur, t, id, 6, gnot)
+	hours(7)
+	testing.SetRealm(testing.NewUserRealm(agent))
+	v, nA := Propose(cross(cur), id, bob, 8*gnot)
+	urequire.Equal(t, "REVIEW", v)
+	hours(24) // A expires (exactly ReviewTTL); same hour of day for B
+	v, nB := Propose(cross(cur), id, bob, 8*gnot)
+	urequire.Equal(t, "REVIEW", v)
+	urequire.True(t, nA != nB)
+	testing.SetRealm(testing.NewUserRealm(owner))
+	before := bal(bob)
+	uassert.AbortsWithMessage(t, cur, "vault: a different payment is held", func() { Approve(cross(cur), id, nA) })
+	uassert.AbortsWithMessage(t, cur, "vault: a different payment is held", func() { Cancel(cross(cur), id, nA) })
+	uassert.Equal(t, before, bal(bob))
+	uassert.Equal(t, nB, heldNo(id))
+	Approve(cross(cur), id, nB)
+	uassert.Equal(t, before+8*gnot, bal(bob))
+}
+
+// the balance limit holds at the boundary and cannot be passed by an amount
+// large enough to overflow the sum
+func TestDepositBalanceLimitBoundary(cur realm, t *testing.T) {
+	id := newVault(cur, t, 1, 1, 1, 1, 1) // balance 1 GNOT
+	dep := func(n int64) {
+		testing.SetRealm(testing.NewUserRealm(owner))
+		testing.SetOriginSend(ugnot(n))
+		Deposit(cross(cur), id)
+		testing.SetOriginSend(nil)
+	}
+	uassert.AbortsWithMessage(t, cur, "vault: balance limit", func() { dep(9223372036854775807) })
+	uassert.AbortsWithMessage(t, cur, "vault: balance limit", func() { dep(MaxAmount - gnot + 1) })
+	dep(MaxAmount - gnot) // exactly at the limit
+	b, _, _, _, _ := Status(id)
+	uassert.Equal(t, MaxAmount, b)
+	uassert.AbortsWithMessage(t, cur, "vault: balance limit", func() { dep(1) })
 }

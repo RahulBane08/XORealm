@@ -17,7 +17,8 @@
 // borrow leaves a receipt that says which layer decided and why.
 //
 // Demo scope: XDEMO has no value, its price is set by the council (a
-// simulated oracle), and there is no liquidation.
+// simulated oracle), and there is no liquidation. Because the collateral is
+// free, only the council supplies: no outside account can put ugnot at risk.
 package lending
 
 import (
@@ -26,6 +27,7 @@ import (
 	"chain/runtime"
 	"chain/runtime/unsafe"
 	"strconv"
+	"strings"
 	"time"
 
 	"gno.land/p/nt/avl/v0"
@@ -34,8 +36,8 @@ import (
 	"gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/hub"
 )
 
-// Council may set the price, resume the breaker, decide held borrows and
-// propose a model switch.
+// Council may supply, set the price, resume the breaker, decide held borrows
+// and propose a model switch.
 const Council = address("g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j")
 
 const (
@@ -169,9 +171,13 @@ func utilBps() int64 {
 
 // ---- suppliers ----
 
-// Supply lends the ugnot sent with the call to the pool.
+// Supply lends the ugnot sent with the call to the pool. Council only (demo
+// scope: the collateral is free, so outside supply would be unbacked).
+// Panics: "lending: must be a direct user call", "lending: council only",
+// "lending: send ugnot only", "lending: pool limit".
 func Supply(cur realm) {
 	who := userCall(cur)
+	onlyCouncil(cur)
 	amt := sentUgnot()
 	if amt > MaxSupplyTotal-supplied {
 		panic("lending: pool limit")
@@ -184,6 +190,7 @@ func Supply(cur realm) {
 // Withdraw takes back supplied ugnot from the cash in the pool. It is never
 // blocked by the breaker; afterwards the utilisation breaker is checked.
 func Withdraw(cur realm, amount int64) {
+	noFunds(cur)
 	who := userCall(cur)
 	a := acct(who)
 	if amount <= 0 || amount > a.supplied {
@@ -203,6 +210,7 @@ func Withdraw(cur realm, amount int64) {
 
 // Faucet credits XDEMO units to the caller, up to FaucetPerAddr in total.
 func Faucet(cur realm, units int64) {
+	noFunds(cur)
 	a := acct(userCall(cur))
 	if units <= 0 || units > FaucetPerAddr-a.claimed {
 		panic("lending: faucet limit")
@@ -213,6 +221,7 @@ func Faucet(cur realm, units int64) {
 
 // PostCollateral moves claimed XDEMO into collateral.
 func PostCollateral(cur realm, units int64) {
+	noFunds(cur)
 	a := acct(userCall(cur))
 	if units <= 0 || units > a.faucet {
 		panic("lending: bad units")
@@ -233,6 +242,7 @@ func capacity(a *account) int64 {
 // SetPrice sets the XDEMO price (ugnot per PriceScale units). Council only.
 // A move over MaxMoveBps within the window trips the breaker.
 func SetPrice(cur realm, p int64) {
+	noFunds(cur)
 	onlyCouncil(cur)
 	setPrice(p)
 }
@@ -252,6 +262,7 @@ func setPrice(p int64) {
 
 // SimCrash drops the price by bps basis points: a demo of an oracle crash.
 func SimCrash(cur realm, bps int64) {
+	noFunds(cur)
 	onlyCouncil(cur)
 	if bps <= 0 || bps >= 10000 {
 		panic("lending: bad crash")
@@ -261,6 +272,7 @@ func SimCrash(cur realm, bps int64) {
 
 // Resume lifts a breaker pause. Council only.
 func Resume(cur realm) {
+	noFunds(cur)
 	onlyCouncil(cur)
 	breaker.Resume(now())
 	breaker.Price(price, now())
@@ -272,6 +284,7 @@ func Resume(cur realm) {
 // ProposeModel schedules hub model id (8-byte input, 3 scores) to become the
 // guard model after SwitchDelay blocks; id 0 schedules removing the model.
 func ProposeModel(cur realm, id int) {
+	noFunds(cur)
 	onlyCouncil(cur)
 	ref := guard.ModelRef{}
 	if id != 0 {
@@ -300,6 +313,7 @@ func applied(did bool) {
 
 // CancelModel drops a pending model switch. Council only.
 func CancelModel(cur realm) {
+	noFunds(cur)
 	onlyCouncil(cur)
 	applied(sw.Apply(height()))
 	p := sw.Pending
@@ -358,6 +372,7 @@ func features(who address, a *account, amount, t int64) string {
 // receipt and returns its number with the final verdict (ALLOW: paid,
 // REVIEW: held for the council, BLOCK: refused).
 func Borrow(cur realm, amount int64) (int, string) {
+	noFunds(cur)
 	who := userCall(cur)
 	t, h := now(), height()
 	a := acct(who)
@@ -412,10 +427,21 @@ func expire(gone []guard.Hold) {
 
 // Approve pays a held borrow after re-checking the collateral and the
 // lending rules at the current state. Council only.
+//
+// A hold that has expired returns "expired" (its receipt is marked, and the
+// call succeeds so the mark is kept). Panics: "lending: council only",
+// "hold: not found".
 func Approve(cur realm, holdID int64) string {
+	noFunds(cur)
 	onlyCouncil(cur)
 	t := now()
-	expire(holds.Sweep(t))
+	gone := holds.Sweep(t)
+	expire(gone)
+	for _, g := range gone {
+		if g.ID == holdID {
+			return "expired"
+		}
+	}
 	hd := holds.Take(holdID, t)
 	who := address(hd.To)
 	a := acct(who)
@@ -433,9 +459,19 @@ func Approve(cur realm, holdID int64) string {
 	return "paid"
 }
 
-// CancelHold refuses a held borrow. Council only.
+// CancelHold refuses a held borrow. Council only. Expired holds are swept
+// first, so an expired hold keeps its "expired" outcome and the call is a
+// no-op for it. Panics: "lending: council only", "hold: not found".
 func CancelHold(cur realm, holdID int64) {
+	noFunds(cur)
 	onlyCouncil(cur)
+	gone := holds.Sweep(now())
+	expire(gone)
+	for _, g := range gone {
+		if g.ID == holdID {
+			return
+		}
+	}
 	hd := holds.Cancel(holdID)
 	setOutcome(receiptNo(int(hd.Ref)), "cancelled by the council")
 }
@@ -501,7 +537,16 @@ func Receipt(n int) (verdict, outcome, why string, modelID int, scores []int) {
 	if r == nil {
 		panic("lending: unknown receipt")
 	}
-	return guard.VerdictName(r.final), r.outcome, explain(r), r.modelID, append([]int(nil), r.scores...)
+	return guard.VerdictName(r.final), outcomeAt(r, now()), explain(r), r.modelID, append([]int(nil), r.scores...)
+}
+
+// outcomeAt is r's outcome as of t: a hold past its review window reads as
+// expired even before a later call sweeps it from the queue.
+func outcomeAt(r *receipt, t int64) string {
+	if strings.HasPrefix(r.outcome, "held for review") && t-r.time >= ReviewTTL {
+		return "expired without council approval"
+	}
+	return r.outcome
 }
 
 // Pool returns the pool state.
@@ -513,4 +558,14 @@ func Pool() (suppliedUgnot, borrowedUgnot, utilisationBps, priceNow int64, pause
 func Account(a address) (suppliedUgnot, collateralUnits, debtUgnot, capacityUgnot int64) {
 	x := peek(a)
 	return x.supplied, x.collateral, x.debt, capacity(x)
+}
+
+// noFunds refuses ugnot attached to a call that takes none. Coins sent with a
+// direct user call land in this realm, and no balance would record them.
+// Calls from other realms are not affected (their coins never reach here).
+// Panics: "lending: this call takes no ugnot".
+func noFunds(cur realm) {
+	if cur.Previous().IsUserCall() && len(unsafe.OriginSend()) > 0 {
+		panic("lending: this call takes no ugnot")
+	}
 }

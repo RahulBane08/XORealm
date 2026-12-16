@@ -58,7 +58,7 @@ Graph tools do not parse `.gno`, so this file maps the Gno code by hand.
 - `vault/`: the agent vault on `*guard.State`; the decision is a counted `hub.Use` (`useModel`), receipts, Render.
 - `tictactoe/`: `NewGame`, `Move` (X, then the AI via the Hub), `Board`, `Replay`/`check`, Render with an SVG board.
 - `digits/`: the digit reader on the 784-1024-1024-10 net (since 15 Dec); `Record` is a counted `hub.Use`.
-- `lending/`: the lending pool demo on guard v2: `Supply`/`Withdraw`, `Faucet`/`PostCollateral` (demo XDEMO), `SetPrice`/`SimCrash`/`Resume` (council), `ProposeModel`/`CancelModel` (timelocked, events emitted here), `Borrow` (collateral -> `guard.Lending` -> `guard.Gate` -> pay / hold / refuse), `Approve`/`CancelHold`, `Repay`, `Receipt`, `Pool`, `Account`; `render.gno`. Tests: `lending_test.gno`, `filetests/switch_events_filetest.gno`.
+- `lending/`: the lending pool demo on guard v2: `Supply` (council only)/`Withdraw`, `Faucet`/`PostCollateral` (demo XDEMO), `SetPrice`/`SimCrash`/`Resume` (council), `ProposeModel`/`CancelModel` (timelocked, events emitted here), `Borrow` (collateral -> `guard.Lending` -> `guard.Gate` -> pay / hold / refuse), `Approve`/`CancelHold`, `Repay`, `Receipt`, `Pool`, `Account`; `render.gno`. Tests: `lending_test.gno`, `filetests/switch_events_filetest.gno`.
 - Each app falls back to the free read when its model has a fee, so a fee can never stall it.
 
 ## tools/ (15 Dec additions)

@@ -128,7 +128,8 @@ Every claim maps to evidence you can re-run: [docs/CLAIMS.md](docs/CLAIMS.md).
 - The rules bound what anyone can move. A model triages inside them; a patient attacker who mimics
   normal behaviour stays within the rules, by design.
 - The lending pool is a demo: its collateral token has no value, its price is set by a council
-  (a simulated oracle), and there is no liquidation.
+  (a simulated oracle), and there is no liquidation. So only the council supplies ugnot, and the
+  demo script withdraws that supply when it is done.
 - The wallet model is trained on synthetic data (91.3% test, 87.2% on a shifted set).
 - Models and benchmark cases are public, which is what makes every decision replayable; a
   benchmark score is evidence on known cases, not a held-out result.

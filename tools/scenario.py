@@ -17,9 +17,10 @@ recipients: the rec1 and rec2 test addresses):
      replayed with a free qeval; then the hub's usage counts
   9. benchmark: post 8 tic-tac-toe positions that have a single minimax-optimal
      move, seal, score the tic-tac-toe model from another account, leaderboard
- 10. lending (guard v2): supply, collateral, an ordinary borrow (ALLOW), a 30%
+ 10. lending (guard v2): council supply, collateral, an ordinary borrow (ALLOW), a 30%
      simulated crash trips the breaker, a borrow is refused and its receipt
-     says why, the council resumes, a borrow passes, repay
+     says why, the council resumes, a borrow passes, repay, and the council
+     withdraws its supply so no ugnot stays in the pool
 
 Amounts for steps 5 and 6 are chosen with the free Preview query before sending,
 and the chosen amounts are printed: the script shows real decisions on real state;
@@ -147,7 +148,7 @@ def main():
         r = must(chain.call(log, "citadel-agent", vlt, "Propose", [vid, REC2, odd], gas=60_000_000), "vault.Propose large new")
         receipts.append(ints(r["data"])[-1])
         step("agent pays a new address, large", r, verdict=re.findall(r'"(\w+)"', r["data"])[0])
-        step("owner approves the held payment", must(chain.call(log, "citadel-owner", vlt, "Approve", [vid], gas=60_000_000), "vault.Approve"))
+        step("owner approves the held payment", must(chain.call(log, "citadel-owner", vlt, "Approve", [vid, receipts[-1]], gas=60_000_000), "vault.Approve"))
 
     # 7. replays
     for n in receipts:
@@ -212,6 +213,14 @@ def main():
     step("lending.Borrow 1 GNOT after resume", r, verdict=re.findall(r'"(\w+)"', r["data"])[0])
     step("lending.Repay 3 GNOT", must(chain.call(log, "citadel-owner", lend, "Repay", [], gas=30_000_000, send="%dugnot" % (3 * GNOT)), "lending.Repay"))
     step("qeval lending.Pool at the end", result=" ".join(q("%s.Pool()" % lend).split()))
+    # the collateral is free, so the council takes its supply back out: no ugnot stays at risk
+    sup_, bor_ = [int(x) for x in re.findall(r"\((-?\d+) int64\)", q("%s.Pool()" % lend))][:2]
+    if bor_ != 0:
+        raise SystemExit("lending: %d ugnot still borrowed; repay before the council withdraws" % bor_)
+    if sup_ > 0:
+        step("lending.Withdraw %d ugnot (council takes its supply back)" % sup_,
+             must(chain.call(log, "citadel-deployer", lend, "Withdraw", [sup_], gas=30_000_000), "lending.Withdraw"))
+    step("qeval lending.Pool, emptied", result=" ".join(q("%s.Pool()" % lend).split()))
 
     ev["finished"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     tag = ev["net"] + ("-" + chain.PREFIX if chain.PREFIX else "-hub")

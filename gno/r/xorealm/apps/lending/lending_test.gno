@@ -9,6 +9,7 @@ import (
 	"gno.land/p/nt/avl/v0"
 	"gno.land/p/nt/testutils/v0"
 	"gno.land/p/nt/uassert/v0"
+	"gno.land/p/nt/urequire/v0"
 
 	"gno.land/p/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/gm"
 	"gno.land/p/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/guard"
@@ -16,7 +17,7 @@ import (
 )
 
 var (
-	sup = testutils.TestAddress("supplier")
+	sup = Council // only the council supplies
 	bor = testutils.TestAddress("borrower")
 	eve = testutils.TestAddress("eve")
 )
@@ -145,11 +146,26 @@ func TestHoldExpires(cur realm, t *testing.T) {
 	borrow(cur, bor, 20)
 	borrow(cur, bor, 20)
 	n, _ := borrow(cur, bor, 1)
-	testing.SkipHeights(ReviewTTL / 5)
-	testing.SetRealm(testing.NewUserRealm(Council))
-	uassert.AbortsWithMessage(t, cur, "hold: not found", func() { Approve(cross(cur), 1) }) // swept as expired
 	_, out, _ := outcome(n)
+	uassert.True(t, strings.HasPrefix(out, "held for review"))
+	testing.SkipHeights(ReviewTTL/5 - 1) // one block before the window ends: still held
+	_, out, _ = outcome(n)
+	uassert.True(t, strings.HasPrefix(out, "held for review"))
+	testing.SkipHeights(1)
+	// expired, not yet swept: the receipt and the page already say so
+	_, out, _ = outcome(n)
 	uassert.Equal(t, "expired without council approval", out)
+	uassert.True(t, strings.Contains(Render(""), "expired without council approval"))
+	// approving an expired hold succeeds with "expired" (no abort, so the mark is kept)
+	testing.SetRealm(testing.NewUserRealm(Council))
+	before := bal(bor)
+	uassert.Equal(t, "expired", Approve(cross(cur), 1))
+	uassert.Equal(t, int64(0), bal(bor)-before)
+	uassert.Equal(t, int64(0), holds.LiveSum(now()))
+	_, found := holds.Get(1)
+	uassert.False(t, found) // swept from the queue
+	uassert.Equal(t, "expired without council approval", receiptNo(n).outcome) // stored, not just derived
+	uassert.AbortsWithMessage(t, cur, "hold: not found", func() { Approve(cross(cur), 99) })
 	_, _, _, _, paused, _ := Pool()
 	uassert.False(t, paused)
 }
@@ -218,6 +234,7 @@ func TestRepayWhilePaused(cur realm, t *testing.T) {
 	uassert.Equal(t, int64(0), debt)
 
 	// a zero send is refused
+	testing.SetRealm(testing.NewUserRealm(Council))
 	testing.SetOriginSend(chain.Coins{chain.Coin{Denom: "ugnot", Amount: 0}})
 	uassert.AbortsWithMessage(t, cur, "lending: send ugnot only", func() { Supply(cross(cur)) })
 	testing.SetOriginSend(nil)
@@ -465,4 +482,49 @@ func TestReviewOverflowAndHeldFeature(cur realm, t *testing.T) {
 	testing.SkipHeights(ReviewTTL / 5)
 	n4, _ := borrow(cur, bor, 1) // expired holds do not count
 	uassert.Equal(t, byte(0), receiptNo(n4).feat[4])
+}
+
+// outside accounts cannot supply: the collateral is free, so their ugnot would be unbacked
+func TestOnlyCouncilSupplies(cur realm, t *testing.T) {
+	reset(cur)
+	testing.SetRealm(testing.NewUserRealm(eve))
+	testing.SetOriginSend(ugnot(gnot))
+	uassert.AbortsWithMessage(t, cur, "lending: council only", func() { Supply(cross(cur)) })
+	testing.SetOriginSend(nil)
+	s, _, _, _, _, _ := Pool()
+	uassert.Equal(t, int64(0), s)
+	supply(cur, Council, 3)
+	s, _, _, _, _, _ = Pool()
+	uassert.Equal(t, 3*gnot, s)
+}
+
+// cancelling a hold that already expired keeps its "expired" outcome
+func TestCancelExpiredHoldKeepsExpiry(cur realm, t *testing.T) {
+	reset(cur)
+	supply(cur, sup, 100)
+	collateral(cur, bor, 100000)
+	borrow(cur, bor, 20)
+	borrow(cur, bor, 20)
+	hours(2)
+	borrow(cur, bor, 20)
+	borrow(cur, bor, 20)
+	n, v := borrow(cur, bor, 1)
+	urequire.Equal(t, "REVIEW", v)
+	testing.SkipHeights(ReviewTTL / 5)
+	testing.SetRealm(testing.NewUserRealm(Council))
+	CancelHold(cross(cur), 1)
+	uassert.Equal(t, "expired without council approval", receiptNo(n).outcome)
+	_, found := holds.Get(1)
+	uassert.False(t, found)
+	// a live hold is still cancelled as before
+	n2, v2 := borrow(cur, bor, 1)
+	urequire.Equal(t, "REVIEW", v2)
+	testing.SetRealm(testing.NewUserRealm(Council))
+	CancelHold(cross(cur), 2)
+	uassert.Equal(t, "cancelled by the council", receiptNo(n2).outcome)
+}
+
+func TestRenderStatesDemoScope(cur realm, t *testing.T) {
+	reset(cur)
+	uassert.True(t, strings.Contains(Render(""), "Only the council supplies ugnot"))
 }

@@ -184,8 +184,8 @@ func renderVault(res *mux.ResponseWriter, req *mux.Request) {
 		p := v.pending
 		b.WriteString("\n" + mdalert.Warning("Payment held for your review",
 			i64(p.amount)+" ugnot to "+p.to.String()+" (receipt "+strconv.Itoa(p.receiptNo)+"). "+
-				"[Approve]("+selfPath+"$help&func=Approve&id="+strconv.Itoa(id)+") · "+
-				"[Cancel]("+selfPath+"$help&func=Cancel&id="+strconv.Itoa(id)+")") + "\n")
+				"[Approve]("+selfPath+"$help&func=Approve&id="+strconv.Itoa(id)+"&receiptNo="+strconv.Itoa(p.receiptNo)+") · "+
+				"[Cancel]("+selfPath+"$help&func=Cancel&id="+strconv.Itoa(id)+"&receiptNo="+strconv.Itoa(p.receiptNo)+")") + "\n")
 	}
 	b.WriteString("\n## Decisions\n\n| Receipt | Verdict | Amount | To | Outcome |\n|---|---|---|---|---|\n")
 	for n := v.nReceipt; n > 0 && n > v.nReceipt-MaxReceipts; n-- {

@@ -319,10 +319,10 @@ def gno_steps(vi, steps):
             L.append("\ttesting.SkipHeights(%d)" % s[1])
         elif s[0] == "approve":
             L.append("\ttesting.SetRealm(testing.NewUserRealm(owner))")
-            L.append("\tApprove(cross(cur), id)")
+            L.append("\tApprove(cross(cur), id, heldNo(id))")
         elif s[0] == "cancel":
             L.append("\ttesting.SetRealm(testing.NewUserRealm(owner))")
-            L.append("\tCancel(cross(cur), id)")
+            L.append("\tCancel(cross(cur), id, heldNo(id))")
         elif s[0] == "unfreeze":
             L.append("\ttesting.SetRealm(testing.NewUserRealm(owner))")
             L.append("\tUnfreeze(cross(cur), id)")

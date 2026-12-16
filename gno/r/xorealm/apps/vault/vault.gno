@@ -203,6 +203,7 @@ func notBusy() {
 // "vault: recipientsPerDay must be between 1 and MaxPaymentsPer24h",
 // "vault: bad lease", "vault: bad weekRef".
 func Create(cur realm, agent address, perTx, perDay, lifetime, newPerDay int64, recipientsPerDay int, leaseSeconds int64, weekRef int64) int {
+	noFunds(cur)
 	if !cur.Previous().IsUserCall() {
 		panic("vault: create must be a direct user call")
 	}
@@ -249,7 +250,7 @@ func Deposit(cur realm, id int) {
 		panic("vault: send ugnot only")
 	}
 	v := ownerOf(id, cur.Previous().Address())
-	if v.balance+sent[0].Amount > MaxAmount {
+	if sent[0].Amount > MaxAmount-v.balance { // no overflow: balance <= MaxAmount
 		panic("vault: balance limit")
 	}
 	v.balance += sent[0].Amount
@@ -259,6 +260,7 @@ func Deposit(cur realm, id int) {
 // ConfirmRecipient adds to to the owner's confirmed list. Owner only.
 // Panics: "vault: unknown vault", "vault: not the owner", "vault: bad address", "vault: too many confirmed recipients".
 func ConfirmRecipient(cur realm, id int, to address) {
+	noFunds(cur)
 	to = canon(to)
 	v := ownerOf(id, cur.Previous().Address())
 	if !to.IsValid() {
@@ -272,6 +274,7 @@ func ConfirmRecipient(cur realm, id int, to address) {
 // RemoveRecipient drops to from the confirmed list. Owner only.
 // Panics: "vault: unknown vault", "vault: not the owner".
 func RemoveRecipient(cur realm, id int, to address) {
+	noFunds(cur)
 	to = canon(to)
 	v := ownerOf(id, cur.Previous().Address())
 	v.Unconfirm(to.String())
@@ -283,6 +286,7 @@ func RemoveRecipient(cur realm, id int, to address) {
 // Panics: "vault: unknown vault", "vault: not the owner", "vault: bad agent",
 // "vault: bad lease".
 func SetAgent(cur realm, id int, agent address, leaseSeconds int64) {
+	noFunds(cur)
 	v := ownerOf(id, cur.Previous().Address())
 	if !agent.IsValid() || agent == v.owner {
 		panic("vault: bad agent")
@@ -306,6 +310,7 @@ func (v *vault) dropHeld(why string) {
 // one can Propose until SetAgent. Owner only.
 // Panics: "vault: unknown vault", "vault: not the owner".
 func RevokeAgent(cur realm, id int) {
+	noFunds(cur)
 	v := ownerOf(id, cur.Previous().Address())
 	v.agent = ""
 	v.dropHeld("cancelled: the agent was revoked")
@@ -313,12 +318,14 @@ func RevokeAgent(cur realm, id int) {
 
 // Freeze stops all agent payments and owner approvals. Owner only.
 func Freeze(cur realm, id int) {
+	noFunds(cur)
 	v := ownerOf(id, cur.Previous().Address())
 	v.frozen = true
 }
 
 // Unfreeze reopens the vault and clears strikes. Owner only.
 func Unfreeze(cur realm, id int) {
+	noFunds(cur)
 	v := ownerOf(id, cur.Previous().Address())
 	v.frozen, v.strikes = false, 0
 }
@@ -328,6 +335,7 @@ func Unfreeze(cur realm, id int) {
 // the owner is the caller's address. Panics: "vault: unknown vault", "vault: not the owner",
 // "vault: bad amount", "vault: busy".
 func Withdraw(cur realm, id int, amount int64) {
+	noFunds(cur)
 	notBusy()
 	v := ownerOf(id, cur.Previous().Address())
 	if amount <= 0 || amount > v.balance {
@@ -442,6 +450,7 @@ func (v *vault) addReceipt(r *receipt) int {
 // "vault: wallet model not registered", and the
 // checkLimits messages.
 func Propose(cur realm, id int, to address, amount int64) (string, int) {
+	noFunds(cur)
 	to = canon(to)
 	notBusy()
 	v := get(id)
@@ -507,15 +516,21 @@ func emitDecision(v *vault, r *receipt) {
 // ---- owner review ----
 
 // Approve pays the held payment after checking every hard limit again at the
-// current time. Owner only. Panics: "vault: not the owner", "vault: busy",
-// "vault: nothing held for review", "vault: held payment expired", and the
+// current time. receiptNo is the receipt of the payment the owner reviewed:
+// if a different payment is held now, nothing is paid. Owner only.
+// Panics: "vault: not the owner", "vault: busy", "vault: nothing held for review",
+// "vault: a different payment is held", "vault: held payment expired", and the
 // checkLimits messages.
-func Approve(cur realm, id int) {
+func Approve(cur realm, id int, receiptNo int) {
+	noFunds(cur)
 	notBusy()
 	v := ownerOf(id, cur.Previous().Address())
 	p := v.pending
 	if p == nil {
 		panic("vault: nothing held for review")
+	}
+	if p.receiptNo != receiptNo {
+		panic("vault: a different payment is held")
 	}
 	t := now()
 	if t-p.created >= ReviewTTL {
@@ -528,15 +543,30 @@ func Approve(cur realm, id int) {
 	chain.Emit("Approved", "vault", strconv.Itoa(id), "receipt", strconv.Itoa(p.receiptNo))
 }
 
-// Cancel drops the held payment. Owner only.
-// Panics: "vault: not the owner", "vault: nothing held for review".
-func Cancel(cur realm, id int) {
+// Cancel drops the held payment with receipt receiptNo. Owner only.
+// Panics: "vault: not the owner", "vault: nothing held for review",
+// "vault: a different payment is held".
+func Cancel(cur realm, id int, receiptNo int) {
+	noFunds(cur)
 	v := ownerOf(id, cur.Previous().Address())
 	p := v.pending
 	if p == nil {
 		panic("vault: nothing held for review")
 	}
+	if p.receiptNo != receiptNo {
+		panic("vault: a different payment is held")
+	}
 	v.pending = nil
 	v.receipts[(p.receiptNo-1)%MaxReceipts].outcome = "cancelled by the owner"
 	chain.Emit("Cancelled", "vault", strconv.Itoa(id), "receipt", strconv.Itoa(p.receiptNo))
+}
+
+// noFunds refuses ugnot attached to a call that takes none. Coins sent with a
+// direct user call land in this realm, and no balance would record them.
+// Calls from other realms are not affected (their coins never reach here).
+// Panics: "vault: this call takes no ugnot".
+func noFunds(cur realm) {
+	if cur.Previous().IsUserCall() && len(unsafe.OriginSend()) > 0 {
+		panic("vault: this call takes no ugnot")
+	}
 }

@@ -2,8 +2,8 @@
 
 usage: XOREALM_NET=local|onyx|mainnet python3 -I tools/upload.py <model.gm1> <name> [key] [chunk_bytes]
 
-Steps: if the registry already holds a model with this SHA-256, print its ID
-and stop. Otherwise reuse the upload ID saved in build/uploads/<net>-<sha>.json
+Steps: if the registry already holds a model with this SHA-256 uploaded by
+this key, print its ID and stop (registered by another address: refuse). Otherwise reuse the upload ID saved in build/uploads/<net>-<sha>.json
 (when the registry still has that upload) or call Begin; Append the bytes the
 registry has not received yet (UploadStatus says how many); then Finish.
 Every transaction is logged to build/logs/upload-<net>-<name>.log.
@@ -43,8 +43,22 @@ def main(path, name, key="citadel-deployer", chunk=16384):
     if err:
         sys.exit("qeval ByHash failed: %s" % err)
     if ints(d) and ints(d)[0] > 0:
-        print("already registered: model id %d sha256 %s" % (ints(d)[0], sha))
-        return ints(d)[0]
+        mid = ints(d)[0]
+        # model files are public, so anyone can register the same bytes; reuse
+        # the entry only when this key uploaded it (its owner sets fees and listing)
+        info, err = chain.qeval("%s.Info(%d)" % (reg, mid))
+        if err:
+            sys.exit("qeval Info failed: %s" % err)
+        # Info returns (name, sha256, bytes, shape, uploader, height): the uploader
+        # is the 4th string value; the name could itself look like an address
+        strs = re.findall(r'\("([^"]*)" string\)', info)
+        owner = [strs[3]] if len(strs) == 4 else []
+        want = chain.address_of(key)
+        if owner != [want]:
+            sys.exit("model %d (sha256 %s) is registered by %s, not by %s (%s); refusing to reuse it"
+                     % (mid, sha, owner[0] if owner else "?", key, want))
+        print("already registered by %s: model id %d sha256 %s" % (key, mid, sha))
+        return mid
 
     up, got = None, 0
     if os.path.exists(state):
