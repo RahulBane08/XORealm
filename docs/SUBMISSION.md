@@ -20,6 +20,8 @@ Mainnet realm or package path: [gno.land/r/<addr>/xorealm/hub]
 Other paths: `gno.land/p/<addr>/xorealm/guard` (the library), `gno.land/p/<addr>/xorealm/gm`
 (engine), `gno.land/r/<addr>/xorealm/apps/lending`, `.../apps/vault`, `.../apps/tictactoe`,
 `.../apps/digits`.
+Mainnet (gnoland-1, release v1): https://gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v1/hub, https://gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v1/hub:bench/1, https://gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v1/apps/lending,
+https://gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v1/apps/vault:vault/2/receipt/2, https://gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v1/apps/tictactoe:game/1.
 Testnet (onyx-1, release v2c): https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v2c/hub, https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v2c/hub:bench/1, https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v2c/apps/lending,
 https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v2c/apps/vault:vault/1/receipt/2, https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v2c/apps/tictactoe:game/1.
 Repo: [github link]. Video: [link].
@@ -55,8 +57,8 @@ every decision replays with a free `vm/qeval` query.
 **How we checked it.** Gno == Python on 3,909 model goldens (including all 2,097 tic-tac-toe
 positions), 1,000 random nets and 2,565 vault decisions made through the realm; 465 mutants across
 the engine, guard, Hub and apps, all caught; one outside review round per new package (18 findings,
-16 fixed with tests); the whole scenario run live on Onyx, 46 steps and 0 errors, with transaction
-hashes (docs/evidence-onyx-v2.json). Every claim maps to a re-runnable check in docs/CLAIMS.md.
+16 fixed with tests); the whole scenario run live on gno.land mainnet, 48 steps and 0 errors, with transaction
+hashes (docs/evidence-mainnet-v1.json; Onyx run: docs/evidence-onyx-v2.json). Every claim maps to a re-runnable check in docs/CLAIMS.md.
 
 **Scope.** Rules bound what anyone can move; a model triages inside them, and a patient attacker
 who mimics normal behaviour stays within the rules, by design (docs/THREAT-MODEL.md). The lending

@@ -43,7 +43,17 @@ model is in the library and tested, not yet wired into a demo.
 
 ## Try it
 
-**Live on Onyx testnet (onyx-1), release `v2c`:**
+**Live on gno.land mainnet (gnoland-1), release `v1`:**
+[Model Hub](https://gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v1/hub) ·
+[benchmark leaderboard](https://gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v1/hub:bench/1) ·
+[digits model](https://gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v1/hub:model/3) ·
+[lending pool](https://gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v1/apps/lending) ·
+[vault receipt](https://gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v1/apps/vault:vault/2/receipt/2) ·
+[tic-tac-toe game](https://gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v1/apps/tictactoe:game/1) ·
+[digits](https://gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v1/apps/digits).
+Every step of the mainnet run, with transaction hashes: [docs/evidence-mainnet-v1.json](docs/evidence-mainnet-v1.json).
+
+**Also on Onyx testnet (onyx-1), release `v2c`:**
 [Model Hub](https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v2c/hub) ·
 [benchmark leaderboard](https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v2c/hub:bench/1) ·
 [digits model](https://onyx.testnets.gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v2c/hub:model/3) ·
@@ -58,11 +68,11 @@ Mainnet links follow.
    "breaker: paused (breaker: price move over the window limit)" after a 30% simulated crash.
 2. **Check a model yourself:**
    ```
-   gnokey query vm/qeval -remote https://rpc.onyx.testnets.gno.land:443 \
-     -data 'gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v2c/hub.SelfTest(3, 0, 3)'
+   gnokey query vm/qeval -remote https://rpc.gno.land:443 \
+     -data 'gno.land/r/g1sxp3p0hkwr6kx8tl59qfx4chk0gs0vgqr79m4j/xorealm/v1/hub.SelfTest(3, 0, 3)'
    ```
 3. **Play tic-tac-toe:** `NewGame()`, then `Move(game, cell)`; the AI answers in the same transaction.
-4. **Use the web app:** https://xorealm.vercel.app (Hub, lending, vault, tic-tac-toe, draw a digit; every answer is a live Onyx query). The source is `web/`.
+4. **Use the web app:** https://xorealm.vercel.app (Hub, lending, vault, tic-tac-toe, draw a digit; every answer is a live mainnet query). The source is `web/`.
 
 ## Guard a protocol in a few lines
 
@@ -120,7 +130,7 @@ Every claim maps to evidence you can re-run: [docs/CLAIMS.md](docs/CLAIMS.md).
 | Gno == Python | 3,909 model goldens (all 2,097 tic-tac-toe positions, 256 digit images for the 1024 net), 1,000 random nets, 2,565 vault decisions made through the realm |
 | Tests that bite | 465 mutants across the engine, guard, Hub and apps, every one caught |
 | Reviewed | one outside review round per new package (guard v2, benchmarks, lending): 18 findings, 16 fixed with tests ([build notes](docs/CLAIMS.md)) |
-| Live | [docs/evidence-onyx-v2.json](docs/evidence-onyx-v2.json): 46 steps on Onyx, 0 errors, each with its transaction hash |
+| Live | [docs/evidence-mainnet-v1.json](docs/evidence-mainnet-v1.json): 48 steps on gno.land mainnet, 0 errors, each with its transaction hash; [docs/evidence-onyx-v2.json](docs/evidence-onyx-v2.json): 46 steps on Onyx |
 | Gas | [docs/GAS.md](docs/GAS.md) · Limits: [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md) |
 
 ## Scope
