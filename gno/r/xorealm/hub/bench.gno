@@ -256,6 +256,14 @@ func BenchScore(bid, mid int) (passed, ran, total int, done bool) {
 	return s.passed, s.ran, len(b.cases), s.ran == len(b.cases)
 }
 
+// benchRow is one finished run in Leaderboard. It is declared at package level:
+// the chain's package check refuses values of a function-local type that leave the function.
+type benchRow struct {
+	id     int
+	passed int
+	height int64
+}
+
 // Leaderboard returns up to limit model IDs with a finished run on bid,
 // best first: more cases passed, then the earlier finish, then the lower ID.
 func Leaderboard(bid, limit int) []int {
@@ -263,22 +271,17 @@ func Leaderboard(bid, limit int) []int {
 	if limit < 1 || limit > MaxBenchModels {
 		panic("hub: bad page")
 	}
-	type row struct {
-		id     int
-		passed int
-		height int64
-	}
-	var rows []row
+	var rows []benchRow
 	p := key(bid) + "/"
 	scores.Iterate(p, key(bid)+"0", func(k string, v any) bool {
 		s := v.(*benchScore)
 		if s.ran == len(b.cases) {
 			id, _ := strconv.Atoi(k[len(p):])
-			rows = append(rows, row{id, s.passed, s.height})
+			rows = append(rows, benchRow{id, s.passed, s.height})
 		}
 		return false
 	})
-	better := func(a, c row) bool {
+	better := func(a, c benchRow) bool {
 		if a.passed != c.passed {
 			return a.passed > c.passed
 		}
