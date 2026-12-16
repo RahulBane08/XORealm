@@ -30,8 +30,8 @@ func TestNonPayableCallsRefuseFunds(cur realm, t *testing.T) {
 	for _, c := range calls {
 		uassert.AbortsWithMessage(t, cur, msg, c)
 	}
-	// a call from another realm is not refused: coins sent with the
-	// transaction went to that realm, not here
+	// a call from another realm works as before: coins sent with the
+	// transaction went to that realm
 	testing.SetRealm(testing.NewCodeRealm("gno.land/r/demo/caller"))
 	id := Begin(cross(cur), "fromrealm", 7, sha)
 	uassert.True(t, id > 0)

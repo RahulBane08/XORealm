@@ -121,4 +121,6 @@ MUTANTS += [
     ("bench: the oldest stale run is evicted", "bench.gno", "(oldK == \"\" || s.last < oldH)", "(oldK == \"\" || s.last > oldH)", None),
     ("bench: the evicted run is removed", "bench.gno", "\tscores.Remove(oldK)\n", "\n", None),
     ("bench: each batch refreshes the run", "bench.gno", "\ts.last = runtime.ChainHeight()\n\tfor i", "\tfor i", None),
+    ("calls that take no ugnot refuse a send", "market.gno", "if cur.Previous().IsUserCall() && len(unsafe.OriginSend()) > 0 {", "if false {", None),
+    ("the credit cap cannot overflow", "market.gno", "if amt > MaxFee*1000-c {", "if c+amt > MaxFee*1000 {", None),
 ]

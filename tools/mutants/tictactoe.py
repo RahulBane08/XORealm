@@ -24,4 +24,5 @@ MUTANTS = [
     ("replay compares the cell", "tictactoe.gno", " && cell == m.cell", "", None),
     ("replay compares the input", "tictactoe.gno", "if Input(before) == m.input && ", "if ", None),
     ('a paid model falls back to the free read', 'tictactoe.gno', '\tif hub.Fee(id) == 0 {', '\tif true {', None),
+    ("calls that take no ugnot refuse a send", "tictactoe.gno", "if cur.Previous().IsUserCall() && len(unsafe.OriginSend()) > 0 {", "if cur.Previous().IsUserCall() && len(unsafe.OriginSend()) > 99 {", None),
 ]

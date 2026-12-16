@@ -118,7 +118,7 @@ Every claim maps to evidence you can re-run: [docs/CLAIMS.md](docs/CLAIMS.md).
 | | |
 |---|---|
 | Gno == Python | 3,909 model goldens (all 2,097 tic-tac-toe positions, 256 digit images for the 1024 net), 1,000 random nets, 2,565 vault decisions made through the realm |
-| Tests that bite | 451 mutants across the engine, guard, Hub and apps, every one caught |
+| Tests that bite | 465 mutants across the engine, guard, Hub and apps, every one caught |
 | Reviewed | one outside review round per new package (guard v2, benchmarks, lending): 18 findings, 16 fixed with tests ([build notes](docs/CLAIMS.md)) |
 | Live | [docs/evidence-onyx-v2.json](docs/evidence-onyx-v2.json): 46 steps on Onyx, 0 errors, each with its transaction hash |
 | Gas | [docs/GAS.md](docs/GAS.md) · Limits: [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md) |

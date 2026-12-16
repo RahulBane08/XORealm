@@ -15,4 +15,5 @@ MUTANTS = [
     ("Record returns count-1", "digits.gno", "\treturn total\n}", "\treturn total - 1\n}", None),
     ("non-canonical receipt id accepted", "digits.gno", "strconv.Itoa(n) != req.GetVar(\"n\") || ", "", None),
     ('a paid model falls back to the free read', 'digits.gno', '\tif hub.Fee(id) == 0 {', '\tif true {', None),
+    ("calls that take no ugnot refuse a send", "digits.gno", "if cur.Previous().IsUserCall() && len(unsafe.OriginSend()) > 0 {", "if cur.Previous().IsUserCall() && len(unsafe.OriginSend()) > 99 {", None),
 ]

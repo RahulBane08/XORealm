@@ -53,7 +53,7 @@ every decision replays with a free `vm/qeval` query.
 - *Digits:* draw a digit; a 784-1024-1024-10 net (98.34% on MNIST, 243 KB) reads it in the realm.
 
 **How we checked it.** Gno == Python on 3,909 model goldens (including all 2,097 tic-tac-toe
-positions), 1,000 random nets and 2,565 vault decisions made through the realm; 451 mutants across
+positions), 1,000 random nets and 2,565 vault decisions made through the realm; 465 mutants across
 the engine, guard, Hub and apps, all caught; one outside review round per new package (18 findings,
 16 fixed with tests); the whole scenario run live on Onyx, 46 steps and 0 errors, with transaction
 hashes (docs/evidence-onyx-v2.json). Every claim maps to a re-runnable check in docs/CLAIMS.md.

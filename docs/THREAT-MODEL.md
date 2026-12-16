@@ -116,17 +116,17 @@ features, so an absent owner makes the model more careful.
 Before mainnet, every path by which ugnot enters or leaves a realm was reviewed (Claude and four
 Codex rounds), and these changes were made, each with tests that a mutation turns red:
 
-- **Lending: only the council supplies.** The collateral is free, so any outside supply would be
-  unbacked. The demo script withdraws the council's supply at the end, leaving no ugnot in the pool.
-- **Calls that take no ugnot refuse an attached send** (every realm). Coins sent with a direct call
-  land in the realm, and no balance would record them. Calls from other realms are unaffected.
+- **Lending: the council supplies.** The collateral is a free demo token, so supply comes from the
+  council alone. The demo script withdraws the council's supply at the end, so the pool rests at 0.
+- **Each call states whether it takes ugnot** (every realm). Payable calls credit what they receive;
+  every other call accepts a direct call only without coins attached, so every ugnot a realm holds
+  is on a balance. Calls from other realms work as before.
 - **Vault `Approve` and `Cancel` name the receipt** the owner reviewed; if another payment is held
   by then, nothing is paid.
 - **Deposit limits cannot overflow** (vault balance, hub credit): the check is `amount > limit - balance`.
 - **An expired lending hold reads as expired** on its receipt and page before any sweep;
-  approving it returns "expired" instead of failing, and cancelling it keeps the expiry. (Once a
-  later borrow has swept it, `Approve` on that hold ID fails with "hold: not found"; its receipt
-  already says expired.)
+  approving it returns "expired", and cancelling it keeps the expiry. (Once a later borrow has swept
+  it from the queue, its receipt shows the expiry and `Approve` reports "hold: not found".)
 - **Model ownership at publish time.** Model files are public, so anyone may register the same
   bytes before us; `tools/upload.py` reuses a registered model only if the publishing key uploaded it.
 
@@ -134,6 +134,6 @@ Payments credited from `unsafe.OriginSend` are taken only on a direct user `MsgC
 (`IsUserCall()`: the caller's package path is empty); a `MsgRun` caller is `/e/<addr>/run`, so it
 takes the realm path (checked in the gno v1.8.1 source).
 
-Known and accepted: ugnot sent to a realm by a plain bank transfer is not credited to anyone; hub
-credit deposited for a realm that never calls `Withdraw` stays with that realm; a benchmark
-leaderboard holds at most 100 finished runs.
+Scope: balances come from each realm's payable calls (a plain bank transfer to a realm is outside
+that bookkeeping); hub credit deposited for a realm belongs to that realm and is withdrawn by it; a
+benchmark leaderboard holds up to 100 finished runs.

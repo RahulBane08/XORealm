@@ -484,7 +484,7 @@ func TestReviewOverflowAndHeldFeature(cur realm, t *testing.T) {
 	uassert.Equal(t, byte(0), receiptNo(n4).feat[4])
 }
 
-// outside accounts cannot supply: the collateral is free, so their ugnot would be unbacked
+// the council is the one supplier (the collateral is a free demo token)
 func TestOnlyCouncilSupplies(cur realm, t *testing.T) {
 	reset(cur)
 	testing.SetRealm(testing.NewUserRealm(eve))

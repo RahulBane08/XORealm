@@ -6,8 +6,8 @@ import (
 	"gno.land/p/nt/uassert/v0"
 )
 
-// every call that takes no ugnot refuses an attached send: the coins would
-// land in the realm with no balance recording them
+// every call that takes no ugnot accepts a direct call only without coins,
+// so every ugnot the realm holds is on a balance
 func TestNonPayableCallsRefuseFunds(cur realm, t *testing.T) {
 	reset(cur)
 	const msg = "lending: this call takes no ugnot"
